@@ -1,5 +1,5 @@
 {
-  "name": "proai",
+  "name": "@hasany/proai",
   "version": "0.1.0",
   "description": "Prompt AI (OpenAI-compatible) models from your terminal, with profiles.",
   "keywords": [
