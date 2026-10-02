@@ -1,6 +1,6 @@
-# proai (`proai`)
+# proai (`prollm`)
 
-Prompt AI models from your terminal. Text in, text out, copied to your clipboard.
+In a __single turn__; prompt AI models from your terminal. Text in, text out, copied to your clipboard.
 
 ```sh
 npm install -g proai
@@ -9,18 +9,18 @@ proai profile new                       # once: API key, system prompt, base URL
 proai What is the capital of France?
 ```
 
-`proai` and `proai` are the same command. Requires Node.js 22.12 or newer.
+`proai` and `prollm` are the same command. Requires Node.js 22.12 or newer.
 
 ## Prompting
 
 ```sh
 proai What is the capital of France?        # quotes are optional...
+proai "What is the capital of Germany?"     # quotes are optional...
 proai 'What does "ls -m" do?'               # ...but needed for characters your shell interprets (? * " ' $ > |)
 cat notes.md | proai Summarize this         # piped input is appended to the prompt
 proai -p work Draft a standup update        # one-off: use another profile
 proai -m gpt-4o -s 'Answer in French' Hi    # one-off: override model / system prompt
 proai --no-copy Hello                       # one-off: skip the clipboard (--copy forces it on)
-proai -- profile is a word, define it       # after `--` everything is prompt text
 ```
 
 - Each call is a single question and answer; there is no conversation history.
@@ -64,6 +64,7 @@ proai profile rm work
 | `FORMAT_JSON`       | `--format-json` / `--no-format-json` | yes                       |
 
 The first three are always asked; the rest after answering `y` to `more?`.
+
 Pass an empty value (`--temperature ''`) to go back to the API default.
 
 `BASE_URL` can point at any server that speaks the OpenAI Chat Completions API
