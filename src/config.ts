@@ -9,11 +9,11 @@ export interface Config {
 }
 
 export function configDir(): string {
-  if (process.env.PROAI_CONFIG_DIR) return process.env.PROAI_CONFIG_DIR;
+  if (process.env.PROLLM_CONFIG_DIR) return process.env.PROLLM_CONFIG_DIR;
   if (process.platform === 'win32') {
-    return join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'proai');
+    return join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'prollm');
   }
-  return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'proai');
+  return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'prollm');
 }
 
 export function configPath(): string {
@@ -60,9 +60,9 @@ export function validateName(name: string): string {
 /** Resolves a named profile, or the default one when no name is given. */
 export function resolveProfile(config: Config, name?: string): { name: string; profile: Profile } {
   const names = Object.keys(config.profiles);
-  if (names.length === 0) throw new Error('no profiles yet; create one with `proai profile new`');
+  if (names.length === 0) throw new Error('no profiles yet; create one with `prollm profile new`');
   const wanted = name ?? config.default;
-  if (!wanted) throw new Error('no default profile; pick one with `proai profile default <name>`');
+  if (!wanted) throw new Error('no default profile; pick one with `prollm profile default <name>`');
   const profile = config.profiles[wanted];
   if (!profile) throw new Error(`no profile named "${wanted}" (have: ${names.join(', ')})`);
   return { name: wanted, profile };

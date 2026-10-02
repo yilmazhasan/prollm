@@ -1,26 +1,26 @@
-# proai (`prollm`)
+# prollm
 
 In a __single turn__; prompt AI models from your terminal. Text in, text out, copied to your clipboard.
 
 ```sh
-npm install -g proai
+npm install -g prollm
 
-proai profile new                       # once: API key, system prompt, base URL
-proai What is the capital of France?
+prollm profile new                       # once: API key, system prompt, base URL
+prollm What is the capital of France?
 ```
 
-`proai` and `prollm` are the same command. Requires Node.js 22.12 or newer.
+`prollm` is the command with an alias `proai`, both are the same command. Requires Node.js 22.12 or newer.
 
 ## Prompting
 
 ```sh
-proai What is the capital of France?        # quotes are optional...
-proai "What is the capital of Germany?"     # quotes are optional...
-proai 'What does "ls -m" do?'               # ...but needed for characters your shell interprets (? * " ' $ > |)
-cat notes.md | proai Summarize this         # piped input is appended to the prompt
-proai -p work Draft a standup update        # one-off: use another profile
-proai -m gpt-4o -s 'Answer in French' Hi    # one-off: override model / system prompt
-proai --no-copy Hello                       # one-off: skip the clipboard (--copy forces it on)
+prollm What is the capital of France?        # quotes are optional...
+prollm "What is the capital of Germany?"     # quotes are optional...
+prollm 'What does "ls -m" do?'               # ...but needed for characters your shell interprets (? * " ' $ > |)
+cat notes.md | prollm Summarize this         # piped input is appended to the prompt
+prollm -p work Draft a standup update        # one-off: use another profile
+prollm -m gpt-4o -s 'Answer in French' Hi    # one-off: override model / system prompt
+prollm --no-copy Hello                       # one-off: skip the clipboard (--copy forces it on)
 ```
 
 - Each call is a single question and answer; there is no conversation history.
@@ -35,25 +35,25 @@ proai --no-copy Hello                       # one-off: skip the clipboard (--cop
 A profile holds the settings for a prompt. The first one you create becomes the default.
 
 ```sh
-proai profile                     # show the default profile
-proai profile work                # show another one
-proai profile ls                  # list profiles, * marks the default
-proai profile new [name]          # create one interactively (alias: n)
-proai profile default work        # change the default
-proai profile set --default work  # same thing
-proai profile path                # show profile path
-proai profile configure [name]    # edit interactively (default profile if no name)
-proai profile configure --system-prompt 'some prompts as text'
-proai profile configure work --model gpt-4o --temperature 0.2 --no-copy
-proai profile rm work
+prollm profile                     # show the default profile
+prollm profile work                # show another one
+prollm profile ls                  # list profiles, * marks the default
+prollm profile new [name]          # create one interactively (alias: n)
+prollm profile default work        # change the default
+prollm profile set --default work  # same thing
+prollm profile path                # show profile path
+prollm profile configure [name]    # edit interactively (default profile if no name)
+prollm profile configure --system-prompt 'some prompts as text'
+prollm profile configure work --model gpt-4o --temperature 0.2 --no-copy
+prollm profile rm work
 ```
 
-`proai p` is short for `proai profile`. `new` also takes the setting flags, for scripting:
-`proai profile new work --api-key sk-... --model gpt-4o`.
+`prollm p` is short for `prollm profile`. `new` also takes the setting flags, for scripting:
+`prollm profile new work --api-key sk-... --model gpt-4o`.
 
 | Setting             | Flag                               | Default                     |
 | ------------------- | ---------------------------------- | --------------------------- |
-| `API_KEY`           | `--api-key`                        | falls back to `$PROAI_API_KEY` |
+| `API_KEY`           | `--api-key`                        | falls back to `$PROLLM_API_KEY` |
 | `SYSTEM_PROMPT`     | `--system-prompt`                  | none                        |
 | `BASE_URL`          | `--base-url`                       | `https://api.openai.com/v1` |
 | `MODEL`             | `--model`                          | `gpt-4o-mini`               |
@@ -70,8 +70,8 @@ Pass an empty value (`--temperature ''`) to go back to the API default.
 `BASE_URL` can point at any server that speaks the OpenAI Chat Completions API
 (Azure-compatible gateways, Ollama, LM Studio, ...).
 
-Profiles are stored in `~/.config/proai/config.json` (`%APPDATA%\proai` on Windows),
-readable only by you since it contains API keys. Set `PROAI_CONFIG_DIR` to move it.
+Profiles are stored in `~/.config/prollm/config.json` (`%APPDATA%\prollm` on Windows),
+readable only by you since it contains API keys. Set `PROLLM_CONFIG_DIR` to move it.
 
 ## Development
 
@@ -79,5 +79,5 @@ readable only by you since it contains API keys. Set `PROAI_CONFIG_DIR` to move 
 npm install
 npm run build       # compile to dist/
 npm run check       # typecheck + lint + tests
-npm link            # try `proai` from this checkout
+npm link            # try `prollm` from this checkout
 ```

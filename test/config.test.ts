@@ -7,8 +7,8 @@ import { DEFAULT_MODEL, newProfile } from '../src/settings.js';
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'proai-test-'));
-  process.env.PROAI_CONFIG_DIR = join(dir, 'nested');
+  dir = mkdtempSync(join(tmpdir(), 'prollm-test-'));
+  process.env.PROLLM_CONFIG_DIR = join(dir, 'nested');
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

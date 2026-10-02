@@ -11,8 +11,8 @@ let out: string;
 const noStdin = async () => '';
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'proai-test-'));
-  process.env.PROAI_CONFIG_DIR = dir;
+  dir = mkdtempSync(join(tmpdir(), 'prollm-test-'));
+  process.env.PROLLM_CONFIG_DIR = dir;
   out = '';
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
     out += String(chunk);

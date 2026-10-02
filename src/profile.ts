@@ -6,7 +6,7 @@ import { flagName, newProfile, parseSetting, setSetting, SETTINGS, type Profile,
 const print = (line: string) => process.stdout.write(`${line}\n`);
 
 export function maskKey(key: string): string {
-  if (!key) return '(not set, using $PROAI_API_KEY)';
+  if (!key) return '(not set, using $PROLLM_API_KEY)';
   return key.length <= 8 ? '****' : `${key.slice(0, 3)}...${key.slice(-4)}`;
 }
 
@@ -35,7 +35,7 @@ function requireTty(): void {
 async function ask(profile: Profile, setting: Setting): Promise<SettingValue> {
   const current = profile[setting.key];
   if (setting.kind === 'secret') {
-    const hint = current ? `enter to keep ${maskKey(String(current))}` : 'enter to use $PROAI_API_KEY';
+    const hint = current ? `enter to keep ${maskKey(String(current))}` : 'enter to use $PROLLM_API_KEY';
     const answer = await password({ message: `${setting.label} (${hint})`, mask: true });
     return answer.trim() || current;
   }
@@ -169,7 +169,7 @@ export function profileCommand(): Command {
       const config = loadConfig();
       const names = Object.keys(config.profiles);
       if (names.length === 0) {
-        print('No profiles yet. Create one with `proai profile new`.');
+        print('No profiles yet. Create one with `prollm profile new`.');
         return;
       }
       const width = Math.max(...names.map((n) => n.length));

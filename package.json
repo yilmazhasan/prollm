@@ -14,8 +14,8 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "proai": "dist/bin.js",
-    "prollm": "dist/bin.js"
+    "prollm": "dist/bin.js",
+    "proai": "dist/bin.js"
   },
   "files": [
     "dist"

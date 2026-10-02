@@ -32,7 +32,7 @@ export interface Setting {
 
 /** Single source of truth for the interactive prompts and the `configure` flags. */
 export const SETTINGS: Setting[] = [
-  { key: 'apiKey', label: 'API_KEY', kind: 'secret', advanced: false, description: 'API key (blank falls back to $PROAI_API_KEY)' },
+  { key: 'apiKey', label: 'API_KEY', kind: 'secret', advanced: false, description: 'API key (blank falls back to $PROLLM_API_KEY)' },
   { key: 'systemPrompt', label: 'SYSTEM_PROMPT', kind: 'string', advanced: false, description: 'system prompt sent with every request' },
   { key: 'baseUrl', label: 'BASE_URL', kind: 'string', advanced: false, required: true, url: true, description: 'API base URL' },
   { key: 'model', label: 'MODEL', kind: 'string', advanced: true, required: true, description: 'model name' },

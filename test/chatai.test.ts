@@ -31,11 +31,11 @@ test('API errors carry the status and the message', async () => {
 });
 
 test('a missing API key fails before any request', async () => {
-  const saved = process.env.PROAI_API_KEY;
-  delete process.env.PROAI_API_KEY;
+  const saved = process.env.PROLLM_API_KEY;
+  delete process.env.PROLLM_API_KEY;
   try {
     await expect(chatai(newProfile(), 'hi')).rejects.toThrow(/no API key/);
   } finally {
-    if (saved !== undefined) process.env.PROAI_API_KEY = saved;
+    if (saved !== undefined) process.env.PROLLM_API_KEY = saved;
   }
 });

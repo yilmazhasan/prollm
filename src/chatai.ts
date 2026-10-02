@@ -7,9 +7,9 @@ interface ChatResponse {
 
 /** Sends one prompt to the Chat Completions endpoint and returns the reply text. */
 export default async function chatai(profile: Profile, prompt: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  const apiKey = profile.apiKey || process.env.PROAI_API_KEY;
+  const apiKey = profile.apiKey || process.env.PROLLM_API_KEY;
   if (!apiKey) {
-    throw new Error('no API key: set one with `proai profile configure --api-key <key>` or export PROAI_API_KEY');
+    throw new Error('no API key: set one with `prollm profile configure --api-key <key>` or export PROLLM_API_KEY');
   }
 
   const messages = [

@@ -51,7 +51,7 @@ function note(message: string): void {
 }
 
 async function prompt(words: string[], opts: PromptOptions, stdin: ReadStdin, help: () => void): Promise<void> {
-  // Piped input is appended to the prompt: `cat notes.md | proai summarize this`
+  // Piped input is appended to the prompt: `cat notes.md | prollm summarize this`
   const piped = (await stdin()).trim();
   const question = [words.join(' ').trim(), piped].filter(Boolean).join('\n\n');
   if (!question) return help();
@@ -92,7 +92,7 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
   const literal = dash === -1 ? [] : argv.slice(dash + 1);
   const args = dash === -1 ? argv : argv.slice(0, dash);
 
-  const program = new Command('proai')
+  const program = new Command('prollm')
     .description('Prompt AI (OpenAI Compatible) from your terminal.')
     .version(version, '-v, --version')
     .argument('[prompt...]', 'the prompt; quotes are optional')
@@ -105,15 +105,15 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
     // prompt itself can contain things like "-m" without being parsed.
     .enablePositionalOptions()
     .passThroughOptions()
-    // `proai help me with ...` is a prompt, not a command.
+    // `prollm help me with ...` is a prompt, not a command.
     .helpCommand(false)
     .addHelpText(
       'after',
       '\nExamples:\n' +
-        '  $ proai What is the capital of France?\n' +
-        "  $ proai -p work 'Summarize this' < notes.md\n" +
-        '  $ proai -- profile is a word I want to ask about\n' +
-        '  $ proai profile new',
+        '  $ prollm What is the capital of France?\n' +
+        "  $ prollm -p work 'Summarize this' < notes.md\n" +
+        '  $ prollm -- profile is a word I want to ask about\n' +
+        '  $ prollm profile new',
     )
     .action((words: string[], opts: PromptOptions) => {
       // A `--` in the middle of a prompt is just part of the prompt.
