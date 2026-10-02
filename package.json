@@ -1,5 +1,5 @@
 {
-  "name": "@hasany/proai",
+  "name": "prollm",
   "version": "0.1.0",
   "description": "Prompt AI (OpenAI-compatible) models from your terminal, with profiles.",
   "keywords": [
@@ -14,7 +14,8 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "proai": "dist/bin.js"
+    "proai": "dist/bin.js",
+    "prollm": "dist/bin.js"
   },
   "files": [
     "dist"
