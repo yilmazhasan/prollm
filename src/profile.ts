@@ -1,21 +1,29 @@
+import { text as readAll } from 'node:stream/consumers';
 import { confirm, input, password } from '@inquirer/prompts';
 import { Command, type OptionValues } from 'commander';
 import { configPath, loadConfig, removeProfile, resolveProfile, saveConfig, setDefault, validateName } from './config.js';
+import { resolveApiKey } from './providers.js';
 import { flagName, newProfile, parseSetting, setSetting, SETTINGS, type Profile, type Setting, type SettingValue } from './settings.js';
 
 const print = (line: string) => process.stdout.write(`${line}\n`);
 
 export function maskKey(key: string): string {
-  if (!key) return '(not set, using $PROLLM_API_KEY)';
   return key.length <= 8 ? '****' : `${key.slice(0, 3)}...${key.slice(-4)}`;
+}
+
+/** Where the key will come from when the profile has none of its own. */
+export function keyStatus(profile: Profile): string {
+  if (profile.apiKey) return maskKey(profile.apiKey);
+  const found = resolveApiKey(profile);
+  return found ? `(not set, using ${found.source})` : '(not set)';
 }
 
 function display(profile: Profile, setting: Setting): string {
   const value = profile[setting.key];
-  if (setting.kind === 'secret') return maskKey(String(value ?? ''));
+  if (setting.kind === 'secret') return keyStatus(profile);
   if (setting.kind === 'boolean') return value ? 'yes' : 'no';
-  if (value === undefined) return '(API default)';
-  return value === '' ? '(none)' : String(value);
+  if (value === undefined || value === '') return setting.emptyLabel ?? (value === '' ? '(none)' : '(API default)');
+  return String(value);
 }
 
 function showProfile(name: string, profile: Profile, isDefault: boolean): void {
@@ -26,16 +34,16 @@ function showProfile(name: string, profile: Profile, isDefault: boolean): void {
   }
 }
 
-function requireTty(): void {
+export function requireTty(hint = 'pass settings as flags instead (see --help)'): void {
   if (!process.stdin.isTTY) {
-    throw new Error('this needs an interactive terminal; pass settings as flags instead (see --help)');
+    throw new Error(`this needs an interactive terminal; ${hint}`);
   }
 }
 
 async function ask(profile: Profile, setting: Setting): Promise<SettingValue> {
   const current = profile[setting.key];
   if (setting.kind === 'secret') {
-    const hint = current ? `enter to keep ${maskKey(String(current))}` : 'enter to use $PROLLM_API_KEY';
+    const hint = current ? `enter to keep ${maskKey(String(current))}` : 'enter to look it up in the environment';
     const answer = await password({ message: `${setting.label} (${hint})`, mask: true });
     return answer.trim() || current;
   }
@@ -82,12 +90,23 @@ function addSettingFlags(command: Command): Command {
   return command;
 }
 
+/**
+ * `--api-key -` reads the key from stdin, so it stays out of shell history
+ * and the process list: `prollm profile configure --api-key - < key.txt`.
+ */
+export async function readSecret(raw: string): Promise<string> {
+  if (raw !== '-') return raw.trim();
+  if (process.stdin.isTTY) return password({ message: 'API key', mask: true });
+  return (await readAll(process.stdin)).trim();
+}
+
 /** Applies the setting flags that were passed; returns how many there were. */
-function applyFlags(profile: Profile, opts: OptionValues): number {
+async function applyFlags(profile: Profile, opts: OptionValues): Promise<number> {
   let count = 0;
   for (const setting of SETTINGS) {
-    const raw: unknown = opts[setting.key];
+    let raw: unknown = opts[setting.key];
     if (raw === undefined) continue;
+    if (setting.kind === 'secret') raw = await readSecret(String(raw));
     setSetting(profile, setting, typeof raw === 'string' ? parseSetting(setting, raw) : Boolean(raw));
     count++;
   }
@@ -97,8 +116,8 @@ function applyFlags(profile: Profile, opts: OptionValues): number {
 async function create(nameArg: string | undefined, opts: OptionValues): Promise<void> {
   const config = loadConfig();
   const profile = newProfile();
-  const interactive = applyFlags(profile, opts) === 0;
-  const taken = (name: string) => (config.profiles[name] ? `profile "${name}" already exists` : undefined);
+  const interactive = (await applyFlags(profile, opts)) === 0;
+  const taken = (name: string) => (Object.hasOwn(config.profiles, name) ? `profile "${name}" already exists` : undefined);
 
   let name = nameArg;
   if (name === undefined) {
@@ -135,7 +154,7 @@ async function create(nameArg: string | undefined, opts: OptionValues): Promise<
 async function configure(nameArg: string | undefined, opts: OptionValues): Promise<void> {
   const config = loadConfig();
   const { name, profile } = resolveProfile(config, nameArg);
-  if (applyFlags(profile, opts) === 0) {
+  if ((await applyFlags(profile, opts)) === 0) {
     requireTty();
     await askAll(profile);
   }
@@ -169,7 +188,7 @@ export function profileCommand(): Command {
       const config = loadConfig();
       const names = Object.keys(config.profiles);
       if (names.length === 0) {
-        print('No profiles yet. Create one with `prollm profile new`.');
+        print('No profiles yet. Set one up with `prollm init`.');
         return;
       }
       const width = Math.max(...names.map((n) => n.length));
@@ -222,7 +241,7 @@ export function profileCommand(): Command {
 
   profile
     .command('path')
-    .description('Print the config file location')
+    .description('print the config file location')
     .action(() => console.log(configPath()));
 
   return profile;

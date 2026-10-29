@@ -1,7 +1,7 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { newProfile, type Profile } from './settings.js';
+import { newProfile, SETTINGS, type Profile } from './settings.js';
 
 export interface Config {
   default?: string;
@@ -28,30 +28,70 @@ export function loadConfig(): Config {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { profiles: {} };
     throw err;
   }
-  let parsed: Partial<Config>;
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as Partial<Config>;
+    parsed = JSON.parse(text);
   } catch {
     throw new Error(`${configPath()} is not valid JSON; fix or delete it`);
   }
-  const profiles: Record<string, Profile> = {};
-  for (const [name, profile] of Object.entries(parsed.profiles ?? {})) {
-    profiles[name] = { ...newProfile(), ...profile };
+  const { default: defaultName, profiles: saved = {} } = (parsed ?? {}) as { default?: unknown; profiles?: unknown };
+  if (!isObject(parsed) || !isObject(saved) || (defaultName !== undefined && typeof defaultName !== 'string')) {
+    throw new Error(`${configPath()} is not a prollm config; fix or delete it`);
   }
-  return { default: parsed.default, profiles };
+  const profiles: Record<string, Profile> = {};
+  for (const [name, profile] of Object.entries(saved)) {
+    // Also keeps out keys like "__proto__" that would change the object itself.
+    if (!isValidName(name)) continue;
+    profiles[name] = checkProfile(name, profile);
+  }
+  return { default: defaultName, profiles };
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Fills in settings added since the profile was saved, and rejects hand-edited values of the wrong type. */
+function checkProfile(name: string, saved: unknown): Profile {
+  if (!isObject(saved)) throw new Error(`profile "${name}" in ${configPath()} is not an object`);
+  for (const setting of SETTINGS) {
+    const value = saved[setting.key];
+    const type = setting.kind === 'secret' ? 'string' : setting.kind;
+    if (value !== undefined && typeof value !== type) {
+      throw new Error(`${setting.label} of profile "${name}" in ${configPath()} must be a ${type}`);
+    }
+  }
+  return { ...newProfile(), ...(saved as Partial<Profile>) };
+}
+
+/** True when the config file can be read by other users (it holds API keys). */
+export function configIsExposed(): boolean {
+  if (process.platform === 'win32') return false;
+  try {
+    return (statSync(configPath()).mode & 0o077) !== 0;
+  } catch {
+    return false;
+  }
 }
 
 /** The file holds API keys, so it is written owner-only, and atomically. */
 export function saveConfig(config: Config): void {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
   const tmp = `${configPath()}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
-  chmodSync(tmp, 0o600);
-  renameSync(tmp, configPath());
+  try {
+    // `wx` refuses to follow a symlink or reuse a file someone else created.
+    writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, configPath());
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
 }
 
+const isValidName = (name: string) => /^[A-Za-z0-9][\w.-]*$/.test(name);
+
 export function validateName(name: string): string {
-  if (!/^[A-Za-z0-9][\w.-]*$/.test(name)) {
+  if (!isValidName(name)) {
     throw new Error(`invalid profile name "${name}": use letters, digits, ".", "_" or "-"`);
   }
   return name;
@@ -60,10 +100,11 @@ export function validateName(name: string): string {
 /** Resolves a named profile, or the default one when no name is given. */
 export function resolveProfile(config: Config, name?: string): { name: string; profile: Profile } {
   const names = Object.keys(config.profiles);
-  if (names.length === 0) throw new Error('no profiles yet; create one with `prollm profile new`');
+  if (names.length === 0) throw new Error('no profiles yet; set one up with `prollm init`');
   const wanted = name ?? config.default;
   if (!wanted) throw new Error('no default profile; pick one with `prollm profile default <name>`');
-  const profile = config.profiles[wanted];
+  // Own properties only: `-p constructor` must not find Object.prototype.constructor.
+  const profile = Object.hasOwn(config.profiles, wanted) ? config.profiles[wanted] : undefined;
   if (!profile) throw new Error(`no profile named "${wanted}" (have: ${names.join(', ')})`);
   return { name: wanted, profile };
 }

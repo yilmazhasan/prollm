@@ -14,7 +14,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 test('a missing config file means no profiles', () => {
   expect(loadConfig()).toEqual({ profiles: {} });
-  expect(() => resolveProfile(loadConfig())).toThrow(/profile new/);
+  expect(() => resolveProfile(loadConfig())).toThrow(/prollm init/);
 });
 
 test('round-trips and is only readable by the owner', () => {
@@ -44,4 +44,21 @@ test('default profile handling', () => {
   setDefault(config, 'b');
   removeProfile(config, 'b');
   expect(config).toEqual({ default: 'a', profiles: { a: newProfile() } });
+});
+
+test('only real profiles are found, whatever the name', () => {
+  saveConfig({ profiles: {} });
+  writeFileSync(configPath(), '{"default":"a","profiles":{"a":{},"__proto__":{"apiKey":"x"}}}');
+  const config = loadConfig();
+  expect(Object.keys(config.profiles)).toEqual(['a']);
+  expect(() => resolveProfile(config, 'constructor')).toThrow(/no profile named "constructor"/);
+  expect(() => resolveProfile(config, 'toString')).toThrow(/no profile named/);
+});
+
+test('hand-edited values of the wrong type are reported', () => {
+  saveConfig({ profiles: {} });
+  writeFileSync(configPath(), JSON.stringify({ profiles: { a: { baseUrl: 42 } } }));
+  expect(() => loadConfig()).toThrow(/BASE_URL of profile "a" .* must be a string/);
+  writeFileSync(configPath(), '[]');
+  expect(() => loadConfig()).toThrow(/not a prollm config/);
 });

@@ -7,8 +7,11 @@ export interface FakeApi {
   close: () => Promise<void>;
 }
 
-/** A local stand-in for the Chat Completions endpoint that always replies with `reply`. */
-export async function fakeApi(reply: string, status = 200): Promise<FakeApi> {
+/**
+ * A local stand-in for the Chat Completions endpoint that always replies with
+ * `reply`: the message text, or a whole message object (for tool calls).
+ */
+export async function fakeApi(reply: string | Record<string, unknown>, status = 200): Promise<FakeApi> {
   const requests: FakeApi['requests'] = [];
   const server: Server = createServer((req, res) => {
     let raw = '';
@@ -18,7 +21,9 @@ export async function fakeApi(reply: string, status = 200): Promise<FakeApi> {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(
         JSON.stringify(
-          status === 200 ? { choices: [{ message: { content: reply } }] } : { error: { message: reply } },
+          status !== 200
+            ? { error: { message: reply } }
+            : { choices: [{ message: typeof reply === 'string' ? { content: reply } : reply }] },
         ),
       );
     });
@@ -29,5 +34,20 @@ export async function fakeApi(reply: string, status = 200): Promise<FakeApi> {
     url: `http://127.0.0.1:${port}/v1`,
     requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+const KEY_VARS = ['PROLLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR'];
+
+/** Hides the API keys of whoever runs the tests; returns a function that restores them. */
+export function hideKeys(claudeDir: string): () => void {
+  const saved = KEY_VARS.map((name) => [name, process.env[name]] as const);
+  for (const name of KEY_VARS) delete process.env[name];
+  process.env.CLAUDE_CONFIG_DIR = claudeDir;
+  return () => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   };
 }

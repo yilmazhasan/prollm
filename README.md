@@ -5,11 +5,47 @@ In a __single turn__; prompt AI models from your terminal. Text in, text out, co
 ```sh
 npm install -g prollm
 
-prollm profile new                       # once: API key, system prompt, base URL
+prollm init                              # once: pick a provider, find or enter an API key
 prollm What is the capital of France?
 ```
 
 `prollm` is the command with an alias `proai`, both are the same command. Requires Node.js 22.12 or newer.
+
+Already have `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `PROLLM_API_KEY` exported? Then `prollm` works
+right away, even before `prollm init`.
+
+## Setup
+
+```sh
+prollm init                                        # asks: provider, API key, model, profile name
+prollm init --provider anthropic                   # no questions; uses the provider's defaults
+prollm init --provider openai --api-key - < key.txt
+prollm init --provider ollama --model qwen3        # local, no key needed
+prollm init --provider custom --name lmstudio --base-url http://localhost:1234/v1 --model qwen3
+```
+
+Providers: `openai`, `anthropic`, `ollama`, or `custom` for any other OpenAI-compatible server.
+`init` shows which keys it can already find, and a key found in the environment is read each time you
+prompt, not copied into the config.
+
+### API keys
+
+A profile uses the first key it finds:
+
+1. its own `API_KEY`
+2. `$PROLLM_API_KEY`
+3. for `api.openai.com`: `$OPENAI_API_KEY`
+4. for `api.anthropic.com`: `$ANTHROPIC_API_KEY`, then `ANTHROPIC_API_KEY` in the `env` block of
+   Claude Code's `settings.json`, in `$CLAUDE_CONFIG_DIR` or `~/.claude`
+   (use another directory with `--claude-dir` or `CLAUDE_DIR`)
+
+Provider keys are only ever sent to their own provider. Servers on `localhost` need no key.
+
+The Claude Code login in `~/.claude/.credentials.json` is not used. It is a Claude subscription login
+for Claude Code, not an API key; create one at https://platform.claude.com/settings/keys.
+
+Pass keys as `--api-key -` to read them from stdin; a key typed into the command line stays in your shell
+history and is visible to other users in the process list.
 
 ## Prompting
 
@@ -21,6 +57,9 @@ cat notes.md | prollm Summarize this         # piped input is appended to the pr
 prollm -p work Draft a standup update        # one-off: use another profile
 prollm -m gpt-4o -s 'Answer in French' Hi    # one-off: override model / system prompt
 prollm --no-copy Hello                       # one-off: skip the clipboard (--copy forces it on)
+prollm --json List 3 cities with population  # reply must be JSON; exits 1 if it is not
+prollm --schema city.json Describe Paris     # JSON following the JSON Schema in city.json
+prollm --tools tools.json Weather in Paris?  # function calling, see below
 ```
 
 - Each call is a single question and answer; there is no conversation history.
@@ -29,7 +68,54 @@ prollm --no-copy Hello                       # one-off: skip the clipboard (--co
 - If the whole answer is JSON (bare or in a code fence) it is pretty-printed,
   and colored when printed to a terminal.
 - Options go before the prompt. After the first word, everything is prompt text.
+  To start a prompt with `init` or `profile`, put `--` first: `prollm -- init a git repo how?`
+- Escape sequences in answers are removed when printing to a terminal, so a reply cannot
+  rewrite your screen or clipboard. Piped output is left as is.
 
+## JSON output
+
+`--json` asks for a JSON reply and checks it: the JSON is printed (pretty, unless `FORMAT_JSON` is off),
+or the raw text is printed and `prollm` exits with status 1. `--schema <file>` also describes the shape,
+from a JSON Schema or OpenAI's `{ "name", "schema", "strict" }` wrapper.
+
+Both are sent as `response_format` and as an instruction in the system prompt, because not every server
+honors `response_format`. Anthropic's ignores it, for example.
+
+## Function calling
+
+`--tools <file>` offers functions to the model. When it calls them, the calls are printed as JSON on stdout
+(any text the model sent with them goes to stderr). Otherwise its answer is printed as usual.
+
+```json
+[
+  {
+    "name": "get_weather",
+    "description": "Current weather for a city",
+    "parameters": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] }
+  }
+]
+```
+
+```sh
+$ prollm --tools tools.json What is the weather in Paris?
+[
+  {
+    "id": "call_abc123",
+    "name": "get_weather",
+    "arguments": { "city": "Paris" }
+  }
+]
+$ prollm --tools tools.json Weather in Paris? | jq -r '.[0].arguments.city'
+Paris
+```
+
+The file can hold one tool or a list, in OpenAI's format (`{ "type": "function", "function": {...} }`),
+as bare functions like the one above, or in Anthropic's format (`input_schema` instead of `parameters`).
+`--tool-choice` is `auto` (the default), `none`, `required` or a tool name. Some models, such as
+Claude Opus 5.5, reject anything but `auto`.
+
+prollm never runs the functions: it is single-turn, and running whatever a model asks for would let
+anything in the prompt run commands on your machine. Run the calls yourself from the JSON.
 ## Profiles
 
 A profile holds the settings for a prompt. The first one you create becomes the default.
@@ -38,7 +124,7 @@ A profile holds the settings for a prompt. The first one you create becomes the 
 prollm profile                     # show the default profile
 prollm profile work                # show another one
 prollm profile ls                  # list profiles, * marks the default
-prollm profile new [name]          # create one interactively (alias: n)
+prollm profile new [name]          # create one with every setting (alias: n); `prollm init` is simpler
 prollm profile default work        # change the default
 prollm profile set --default work  # same thing
 prollm profile path                # show profile path
@@ -49,19 +135,21 @@ prollm profile rm work
 ```
 
 `prollm p` is short for `prollm profile`. `new` also takes the setting flags, for scripting:
-`prollm profile new work --api-key sk-... --model gpt-4o`.
+`prollm profile new work --api-key - --model gpt-4o < key.txt`.
 
 | Setting             | Flag                               | Default                     |
 | ------------------- | ---------------------------------- | --------------------------- |
-| `API_KEY`           | `--api-key`                        | falls back to `$PROLLM_API_KEY` |
+| `API_KEY`           | `--api-key` (`-` reads stdin)      | looked up, see [API keys](#api-keys) |
 | `SYSTEM_PROMPT`     | `--system-prompt`                  | none                        |
 | `BASE_URL`          | `--base-url`                       | `https://api.openai.com/v1` |
 | `MODEL`             | `--model`                          | `gpt-4o-mini`               |
 | `TEMPERATURE`       | `--temperature`                    | API default                 |
 | `TOP_P`             | `--top-p`                          | API default                 |
 | `MAX_TOKENS`        | `--max-tokens`                     | API default                 |
+| `TIMEOUT`           | `--timeout` (seconds)              | 600                         |
 | `COPY_TO_CLIPBOARD` | `--copy` / `--no-copy`             | yes                         |
 | `FORMAT_JSON`       | `--format-json` / `--no-format-json` | yes                       |
+| `CLAUDE_DIR`        | `--claude-dir`                     | `$CLAUDE_CONFIG_DIR` or `~/.claude` |
 
 The first three are always asked; the rest after answering `y` to `more?`.
 
@@ -71,7 +159,8 @@ Pass an empty value (`--temperature ''`) to go back to the API default.
 (Azure-compatible gateways, Ollama, LM Studio, ...).
 
 Profiles are stored in `~/.config/prollm/config.json` (`%APPDATA%\prollm` on Windows),
-readable only by you since it contains API keys. Set `PROLLM_CONFIG_DIR` to move it.
+readable only by you since it contains API keys; `prollm` warns if that changes.
+Set `PROLLM_CONFIG_DIR` to move it.
 
 ## Development
 

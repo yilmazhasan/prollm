@@ -3,15 +3,23 @@ import { createRequire } from 'node:module';
 import { text as readAll } from 'node:stream/consumers';
 import clipboard from 'clipboardy';
 import { Command } from 'commander';
-import { loadConfig, resolveProfile } from './config.js';
-import chatai from './chatai.js';
-import { colorizeJson, formatResponse, useColor } from './output.js';
+import { configIsExposed, configPath, loadConfig, resolveProfile } from './config.js';
+import chatai, { type Reply } from './chatai.js';
+import { initCommand } from './init.js';
+import { loadSchema, loadTools, parseToolChoice } from './inputs.js';
+import { colorizeJson, extractJson, formatResponse, forStream, useColor } from './output.js';
 import { profileCommand } from './profile.js';
+import { detectProfile, isLoopback, resolveApiKey } from './providers.js';
+import type { Profile } from './settings.js';
 
 interface PromptOptions {
   profile?: string;
   model?: string;
   systemPrompt?: string;
+  json?: boolean;
+  schema?: string;
+  tools?: string;
+  toolChoice?: string;
   copy?: boolean;
 }
 
@@ -47,7 +55,42 @@ function spinner(): () => void {
 
 function note(message: string): void {
   const dim = useColor(process.stderr);
-  process.stderr.write(dim ? `\x1b[2m${message}\x1b[0m\n` : `${message}\n`);
+  const text = forStream(message, process.stderr);
+  process.stderr.write(dim ? `\x1b[2m${text}\x1b[0m\n` : `${text}\n`);
+}
+
+/** The chosen profile; before any profile exists, one built from a key found in the environment. */
+function pickProfile(name: string | undefined): Profile {
+  const config = loadConfig();
+  if (configIsExposed()) note(`warning: ${configPath()} is readable by other users; run chmod 600 on it`);
+  if (name === undefined && Object.keys(config.profiles).length === 0) {
+    const detected = detectProfile();
+    if (detected) {
+      if (process.stderr.isTTY) {
+        note(`(no profile yet: using ${detected.provider.label} with the key from ${detected.found.source}; \`prollm init\` saves one)`);
+      }
+      return detected.profile;
+    }
+  }
+  return resolveProfile(config, name).profile;
+}
+
+interface Output {
+  text: string;
+  isJson: boolean;
+  /** Set when --json was asked for but the reply is not JSON. */
+  problem?: string;
+}
+
+/** Tool calls win over text; with --json the reply must parse. */
+function render(reply: Reply, json: boolean, pretty: boolean): Output {
+  if (reply.toolCalls.length > 0) return { text: JSON.stringify(reply.toolCalls, null, 2), isJson: true };
+  if (json) {
+    const found = extractJson(reply.content, true);
+    if (!found) return { text: reply.content.trim(), isJson: false, problem: 'the reply is not valid JSON' };
+    return { text: JSON.stringify(found.value, null, pretty ? 2 : undefined), isJson: true };
+  }
+  return pretty ? formatResponse(reply.content) : { text: reply.content.trim(), isJson: false };
 }
 
 async function prompt(words: string[], opts: PromptOptions, stdin: ReadStdin, help: () => void): Promise<void> {
@@ -56,24 +99,41 @@ async function prompt(words: string[], opts: PromptOptions, stdin: ReadStdin, he
   const question = [words.join(' ').trim(), piped].filter(Boolean).join('\n\n');
   if (!question) return help();
 
-  const { profile: saved } = resolveProfile(loadConfig(), opts.profile);
+  // Read the files first, so a typo fails before anything is sent.
+  const tools = opts.tools === undefined ? undefined : loadTools(opts.tools);
+  if (opts.toolChoice !== undefined && !tools) throw new Error('--tool-choice needs --tools');
+  const toolChoice = opts.toolChoice === undefined ? undefined : parseToolChoice(opts.toolChoice, tools!);
+  const schema = opts.schema === undefined ? undefined : loadSchema(opts.schema);
+  const json = Boolean(opts.json) || schema !== undefined;
+
   const profile = {
-    ...saved,
+    ...pickProfile(opts.profile),
     ...(opts.model !== undefined && { model: opts.model }),
     ...(opts.systemPrompt !== undefined && { systemPrompt: opts.systemPrompt }),
     ...(opts.copy !== undefined && { copy: opts.copy }),
   };
+  const apiKey = resolveApiKey(profile)?.key;
+  if (apiKey && profile.baseUrl.startsWith('http:') && !isLoopback(profile.baseUrl)) {
+    note(`warning: sending the API key unencrypted to ${profile.baseUrl}; use https`);
+  }
 
   const stop = spinner();
-  let answer: string;
+  let reply: Reply;
   try {
-    answer = await chatai(profile, question);
+    reply = await chatai(profile, question, { apiKey, tools, toolChoice, json, schema });
   } finally {
     stop();
   }
 
-  const out = profile.formatJson ? formatResponse(answer) : { text: answer.trim(), isJson: false };
-  process.stdout.write(`${out.isJson && useColor(process.stdout) ? colorizeJson(out.text) : out.text}\n`);
+  const out = render(reply, json, profile.formatJson);
+  const shown = forStream(out.text, process.stdout);
+  process.stdout.write(`${out.isJson && useColor(process.stdout) ? colorizeJson(shown) : shown}\n`);
+  // Text that came along with tool calls goes to stderr, so stdout stays valid JSON.
+  if (reply.toolCalls.length > 0 && reply.content.trim()) note(reply.content.trim());
+  if (out.problem) {
+    note(`prollm: ${out.problem}`);
+    process.exitCode = 1;
+  }
 
   if (profile.copy) {
     try {
@@ -99,6 +159,10 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
     .option('-p, --profile <name>', 'use this profile instead of the default')
     .option('-m, --model <model>', 'override the model for this prompt')
     .option('-s, --system-prompt <text>', 'override the system prompt for this prompt')
+    .option('-j, --json', 'ask for a JSON reply, and fail if it is not valid JSON')
+    .option('--schema <file>', 'ask for JSON matching the JSON Schema in this file (implies --json)')
+    .option('-t, --tools <file>', 'offer the functions in this JSON file; tool calls are printed as JSON, not run')
+    .option('--tool-choice <choice>', 'auto (default), none, required, or a tool name')
     .option('--copy', 'copy the response to the clipboard')
     .option('--no-copy', 'do not copy the response to the clipboard')
     // Options are only read before the first word of the prompt, so the
@@ -112,8 +176,10 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
       '\nExamples:\n' +
         '  $ prollm What is the capital of France?\n' +
         "  $ prollm -p work 'Summarize this' < notes.md\n" +
+        "  $ prollm --json 'List three French cities with their population'\n" +
+        "  $ prollm --tools tools.json 'What is the weather in Paris?' | jq '.[0].arguments'\n" +
         '  $ prollm -- profile is a word I want to ask about\n' +
-        '  $ prollm profile new',
+        '  $ prollm init',
     )
     .action((words: string[], opts: PromptOptions) => {
       // A `--` in the middle of a prompt is just part of the prompt.
@@ -121,6 +187,7 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
       return prompt(all, opts, stdin, () => program.outputHelp());
     });
 
+  program.addCommand(initCommand());
   program.addCommand(profileCommand());
   await program.parseAsync(args, { from: 'user' });
 }

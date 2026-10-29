@@ -1,5 +1,6 @@
 export const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_MODEL = 'gpt-4o-mini';
+export const DEFAULT_TIMEOUT = 600;
 
 export interface Profile {
   apiKey: string;
@@ -10,8 +11,12 @@ export interface Profile {
   temperature?: number;
   topP?: number;
   maxTokens?: number;
+  /** Seconds to wait for the API; unset means DEFAULT_TIMEOUT. */
+  timeout?: number;
   copy: boolean;
   formatJson: boolean;
+  /** Where to look for a Claude API key; blank means $CLAUDE_CONFIG_DIR or ~/.claude. */
+  claudeDir: string;
 }
 
 export type SettingValue = string | number | boolean | undefined;
@@ -28,6 +33,8 @@ export interface Setting {
   integer?: boolean;
   min?: number;
   max?: number;
+  /** Shown instead of a blank value. */
+  emptyLabel?: string;
 }
 
 /** Single source of truth for the interactive prompts and the `configure` flags. */
@@ -39,8 +46,17 @@ export const SETTINGS: Setting[] = [
   { key: 'temperature', label: 'TEMPERATURE', kind: 'number', advanced: true, min: 0, max: 2, description: 'sampling temperature, 0-2' },
   { key: 'topP', label: 'TOP_P', kind: 'number', advanced: true, min: 0, max: 1, description: 'nucleus sampling, 0-1' },
   { key: 'maxTokens', label: 'MAX_TOKENS', kind: 'number', advanced: true, integer: true, min: 1, description: 'maximum tokens in the response' },
+  { key: 'timeout', label: 'TIMEOUT', kind: 'number', advanced: true, min: 1, emptyLabel: `${DEFAULT_TIMEOUT}s`, description: `seconds to wait for a response (default ${DEFAULT_TIMEOUT})` },
   { key: 'copy', label: 'COPY_TO_CLIPBOARD', kind: 'boolean', advanced: true, description: 'copy each response to the clipboard' },
   { key: 'formatJson', label: 'FORMAT_JSON', kind: 'boolean', advanced: true, description: 'pretty-print responses that are JSON' },
+  {
+    key: 'claudeDir',
+    label: 'CLAUDE_DIR',
+    kind: 'string',
+    advanced: true,
+    emptyLabel: '(auto: $CLAUDE_CONFIG_DIR or ~/.claude)',
+    description: 'Claude config dir whose settings.json holds ANTHROPIC_API_KEY (api.anthropic.com only)',
+  },
 ];
 
 export function newProfile(): Profile {
@@ -51,6 +67,7 @@ export function newProfile(): Profile {
     model: DEFAULT_MODEL,
     copy: true,
     formatJson: true,
+    claudeDir: '',
   };
 }
 
