@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Prompt LLM</title>
+    <link rel="stylesheet" href="../styles/theme.css">
+    <style>
+        body {
+            width: 320px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="app-header">
+        <img src="../../assets/icon.png" alt="" class="app-icon" />
+        <span class="app-name">Prompt LLM</span>
+        <button id="theme-toggle" class="icon-btn" title="Toggle theme">🌓</button>
+    </header>
+
+    <div class="card">
+        <label>Selected text on page</label>
+        <div id="selectionText" class="output-box"></div>
+    </div>
+
+    <div class="card">
+        <label for="promptText">Your prompt</label>
+        <textarea id="promptText" rows="4" placeholder="Prompt something..."></textarea>
+
+        <div class="btn-row">
+            <button id="prompt-btn" class="btn">Prompt</button>
+            <button id="translate-btn" class="btn secondary">Translate</button>
+            <button id="open-settings-btn" class="btn secondary">Settings</button>
+        </div>
+    </div>
+
+    <script src="../scripts/theme.js"></script>
+    <script src="../scripts/popup.js"></script>
+
+</body>
+
+</html>
