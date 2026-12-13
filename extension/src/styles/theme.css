@@ -156,6 +156,10 @@ textarea {
     border: 1px solid var(--border);
 }
 
+#copy-btn {
+    margin-top: 12px;
+}
+
 .output-box {
     white-space: pre-wrap;
     word-break: break-word;

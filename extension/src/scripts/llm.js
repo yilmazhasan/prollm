@@ -33,15 +33,32 @@ async function callLlm({ provider, apikey, systemPrompt, userMessages }) {
         : callOpenAiCompatible(config, provider, apikey, systemPrompt, messages);
 }
 
-// Shows the text `work` resolves to. Always as text: a reply must not be able to add HTML to the page.
+// Shows the text `work` resolves to, with a button to copy it. Always as text: a reply must not be able to add HTML to the page.
 async function showResult(output, waiting, work) {
     output.textContent = waiting;
     try {
-        output.textContent = await work();
+        const text = await work();
+        output.textContent = text || "The answer was empty.";
+        if (text) {
+            offerCopy(document.getElementById("copy-btn"), text);
+        }
     } catch (err) {
         output.classList.add("error");
         output.textContent = `Error: ${err.message}`;
     }
+}
+
+function offerCopy(button, text) {
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(text);
+            button.textContent = "Copied";
+        } catch {
+            button.textContent = "Could not copy";
+        }
+        setTimeout(() => { button.textContent = "Copy"; }, 1500);
+    });
 }
 
 async function callClaude(config, apikey, systemPrompt, messages) {

@@ -13,10 +13,11 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
   const elements = Object.fromEntries(
     [...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [
       id,
-      { value: '', textContent: '', classes: [], on: {}, classList: { add(c) { elements[id].classes.push(c); } }, addEventListener(type, fn) { this.on[type] = fn; } },
+      { value: '', textContent: '', hidden: new RegExp(`id="${id}"[^>]*\\bhidden\\b`).test(html), classes: [], on: {}, classList: { add(c) { elements[id].classes.push(c); } }, addEventListener(type, fn) { this.on[type] = fn; } },
     ]),
   );
   const requests = [];
+  const copied = [];
   const messages = [];
   const storage = {
     get: async (keys) => Object.fromEntries([keys].flat().filter((k) => k in stored).map((k) => [k, stored[k]])),
@@ -25,7 +26,8 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
   };
   const window = { location: { search: query }, close() {} };
   const context = vm.createContext({
-    window, URLSearchParams, console,
+    window, URLSearchParams, console, setTimeout: () => {},
+    navigator: { clipboard: { writeText: async (text) => void copied.push(text) } },
     document: { getElementById: (id) => elements[id] ?? null, documentElement: { setAttribute() {} }, addEventListener() {} },
     chrome: {
       storage: { local: storage },
@@ -39,7 +41,7 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
     },
   });
   for (const [, src] of html.matchAll(/<script src="\.\.\/([^"]+)"/g)) vm.runInContext(read(src), context, { filename: src });
-  return { elements, requests, messages, stored };
+  return { elements, requests, messages, stored, copied };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -87,6 +89,21 @@ test('translate uses the selection when nothing is typed, and typed text otherwi
     assert.equal(page.requests[0]?.body.messages.at(-1).content, expected);
     assert.equal('selectionText' in stored, false);
     if (!expected) assert.match(page.elements['translate-output'].textContent, /Nothing to translate/);
+  }
+});
+
+test('answers and translations can be copied, errors cannot', async () => {
+  for (const page of ['prompt', 'translate']) {
+    const options = { stored: { llmProvider: 'openai', apikey: 'k' }, query: '?promptText=Hi' };
+    const good = load(page, { ...options, reply: { choices: [{ message: { content: 'line 1\nline 2' } }] } });
+    const bad = load(page, { ...options, status: 401, reply: {} });
+    assert.equal(good.elements['copy-btn'].hidden, true);
+    await settle();
+    assert.equal(good.elements['copy-btn'].hidden, false);
+    await good.elements['copy-btn'].on.click();
+    assert.deepEqual(good.copied, ['line 1\nline 2']);
+    assert.equal(good.elements['copy-btn'].textContent, 'Copied');
+    assert.equal(bad.elements['copy-btn'].hidden, true);
   }
 });
 
