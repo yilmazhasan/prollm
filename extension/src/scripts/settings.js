@@ -1,82 +1,37 @@
-// settings dict
 const settings = {
-  systemPrompt: "",
-  useDefaultLlmProvider: true,
-  llmProvider: "",
-  apikey: "",
-  targetLanguage: ""
+    systemPrompt: "",
+    llmProvider: "mistralai",
+    apikey: "",
+    targetLanguage: "en"
 };
 
-function updateProviderFieldsVisibility() {
-  const useDefault = document.getElementById("useDefaultLlmProvider").checked;
-  document.getElementById("provider-fields").classList.toggle("hidden", useDefault);
-}
-
-// Load settings from local storage
-browser.storage.local.get(Object.keys(settings)).then((result) => {
-    console.log("Loaded settings:", result);
-  Object.assign(settings, result);
-
-  for(const key in settings) {
-    const input = document.getElementById(key);
-    if(input) {
-      if(input.type === "checkbox") {
-        input.checked = settings[key];
-      } else {
-        input.value = settings[key];
-      }
+api.storage.local.get(Object.keys(settings)).then((saved) => {
+    for (const key in settings) {
+        // Blank values were saved by older versions before anything was chosen.
+        settings[key] = saved[key] || settings[key];
+        document.getElementById(key).value = settings[key];
     }
-  }
-
-  updateProviderFieldsVisibility();
 });
 
-document.getElementById("useDefaultLlmProvider").addEventListener("change", updateProviderFieldsVisibility);
-
-function closeExt() {
-  // TODO on exit from settings
-}
-
-window.addEventListener("unload", closeExt);
-
-// Save settings to local storage
-function saveSettings() {
-    console.log("Saving settings:", settings);
-  browser.storage.local.set(settings);
-}
-
-// Event listeners for settings buttons
-document.getElementById("close-settings").addEventListener("click", () => {
-  window.close();
+document.getElementById("save-settings").addEventListener("click", async () => {
+    for (const key in settings) {
+        settings[key] = document.getElementById(key).value;
+    }
+    settings.apikey = settings.apikey.trim();
+    await api.storage.local.set(settings);
+    window.close();
 });
 
 document.getElementById("download-settings").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(settings, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
+    const blob = new Blob([JSON.stringify(settings, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
 
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "prompt-llm-settings.json";
-  link.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "prollm-settings.json";
+    link.click();
 
-  URL.revokeObjectURL(url);
+    URL.revokeObjectURL(url);
 });
 
-document.getElementById("save-settings").addEventListener("click", (e) => {
-
-    for(const key in settings) {
-        const input = document.getElementById(key);
-        if(input) {
-            if(input.type === "checkbox") {
-                settings[key] = input.checked;
-            } else {
-                settings[key] = input.value;
-            }
-        }
-    }
-
-  // Save settings to local storage
-  saveSettings();
-
-  window.close();
-});
+document.getElementById("close-settings").addEventListener("click", () => window.close());

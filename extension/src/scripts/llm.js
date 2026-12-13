@@ -1,4 +1,4 @@
-// Shared LLM client used by prompt.js and translate.js.
+// Shared by prompt.js and translate.js.
 
 const LLM_PROVIDERS = {
     openai: {
@@ -15,41 +15,36 @@ const LLM_PROVIDERS = {
     }
 };
 
-function appendSystemPrompt(systemPrompt) {
-    return `
-        ${systemPrompt}
-        ---
-        **Output format**: Always have an HTML tag surroinding
-    `
-}
-
-function getUserMessagesList(userMessages) {
-    return userMessages.map(userMessage => ({ role: "user", content: userMessage }))
-}
-
 async function callLlm({ provider, apikey, systemPrompt, userMessages }) {
-    const config = LLM_PROVIDERS[provider];
-
-    if (!config) {
-        throw new Error(`Unknown LLM provider: ${provider}`);
-    }
-
     if (!apikey) {
         throw new Error("No API key configured. Open Settings and add one.");
     }
 
-    if (provider === "claude") {
-        return callClaude(config, apikey, systemPrompt, userMessages);
+    const config = LLM_PROVIDERS[provider];
+    if (!config) {
+        throw new Error("No LLM provider chosen. Open Settings and pick one.");
     }
 
-    const modifiedSystemPrompt = appendSystemPrompt(systemPrompt);
+    // Providers reject empty messages, e.g. when nothing is selected.
+    const messages = userMessages.filter(Boolean).map((content) => ({ role: "user", content }));
 
-    const conversation = getUserMessagesList(userMessages);
-
-    return callOpenAiCompatible(config, provider, apikey, modifiedSystemPrompt, conversation);
+    return provider === "claude"
+        ? callClaude(config, apikey, systemPrompt, messages)
+        : callOpenAiCompatible(config, provider, apikey, systemPrompt, messages);
 }
 
-async function callClaude(config, apikey, systemPrompt, conversation) {
+// Shows the text `work` resolves to. Always as text: a reply must not be able to add HTML to the page.
+async function showResult(output, waiting, work) {
+    output.textContent = waiting;
+    try {
+        output.textContent = await work();
+    } catch (err) {
+        output.classList.add("error");
+        output.textContent = `Error: ${err.message}`;
+    }
+}
+
+async function callClaude(config, apikey, systemPrompt, messages) {
     const response = await fetch(config.endpoint, {
         method: "POST",
         headers: {
@@ -60,9 +55,9 @@ async function callClaude(config, apikey, systemPrompt, conversation) {
         },
         body: JSON.stringify({
             model: config.model,
-            max_tokens: 1024,
+            max_tokens: 4096,
             system: systemPrompt || undefined,
-            messages: conversation
+            messages
         })
     });
 
@@ -70,7 +65,7 @@ async function callClaude(config, apikey, systemPrompt, conversation) {
     if (!response.ok) {
         throw new Error(data?.error?.message || `Claude request failed (${response.status})`);
     }
-    return data.content?.[0]?.text ?? "";
+    return (data.content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("");
 }
 
 async function callOpenAiCompatible(config, provider, apikey, systemPrompt, messages) {

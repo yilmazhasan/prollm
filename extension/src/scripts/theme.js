@@ -9,7 +9,7 @@ function currentTheme() {
         || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }
 
-browser.storage.local.get(THEME_STORAGE_KEY).then((result) => {
+api.storage.local.get(THEME_STORAGE_KEY).then((result) => {
     applyTheme(result.theme || "dark");
 });
 
@@ -22,6 +22,6 @@ document.addEventListener("DOMContentLoaded", () => {
     toggle.addEventListener("click", () => {
         const next = currentTheme() === "dark" ? "light" : "dark";
         applyTheme(next);
-        browser.storage.local.set({ theme: next });
+        api.storage.local.set({ theme: next });
     });
 });

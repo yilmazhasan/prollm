@@ -1,10 +1,6 @@
-const params = new URLSearchParams(window.location.search);
-const promptText = params.get("promptText") || "";
-
-const output = document.getElementById("translate-output");
-
 const LANGUAGE_NAMES = {
     en: "English",
+    tr: "Turkish",
     es: "Spanish",
     fr: "French",
     de: "German",
@@ -14,36 +10,20 @@ const LANGUAGE_NAMES = {
     ru: "Russian"
 };
 
-const SETTINGS_KEYS = ["useDefaultLlmProvider", "llmProvider", "apikey", "targetLanguage"];
-
-browser.storage.local.get(SETTINGS_KEYS).then((settings) => {
-    output.textContent = "Translating…";
-
-    translateUserInput(promptText, settings).then((text) => {
-        output.innerHTML = text ?? "";
-    });
-});
-
-async function translateUserInput(promptText, settings) {
-    if (settings.useDefaultLlmProvider || !settings.apikey) {
-        return 'No LLM provider configured. Open Settings, uncheck "Use Default LLM Provider", pick a provider, and add an API key.';
-    }
+async function translate() {
+    const promptText = new URLSearchParams(window.location.search).get("promptText") || "";
+    const { llmProvider, apikey, targetLanguage } = await api.storage.local.get(["llmProvider", "apikey", "targetLanguage"]);
 
     if (!promptText) {
-        return "Nothing to translate — type something first.";
+        throw new Error("Nothing to translate. Type something first.");
     }
-
-    const targetLanguage = LANGUAGE_NAMES[settings.targetLanguage] || settings.targetLanguage || "English";
-    const systemPrompt = `Translate the user's text to ${targetLanguage}. Respond only with the translation, no explanations.`;
-
-    try {
-        return await callLlm({
-            provider: settings.llmProvider,
-            apikey: settings.apikey,
-            systemPrompt,
-            userMessages: [promptText]
-        });
-    } catch (err) {
-        return `Error: ${err.message}`;
-    }
+    const language = LANGUAGE_NAMES[targetLanguage] ?? "English";
+    return callLlm({
+        provider: llmProvider,
+        apikey,
+        systemPrompt: `Translate the user's text to ${language}. Respond only with the translation, no explanations.`,
+        userMessages: [promptText]
+    });
 }
+
+showResult(document.getElementById("translate-output"), "Translating…", translate);

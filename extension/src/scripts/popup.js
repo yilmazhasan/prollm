@@ -1,34 +1,35 @@
-function closeExt() {
-  // TODO on exit from popup
+let selectionText = "";
+
+// Reads the selection only now, when the user opens the popup, so the extension
+// needs no access to pages otherwise.
+async function selectionOnPage() {
+    try {
+        const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+        const results = await api.scripting.executeScript({
+            target: { tabId: tab.id, allFrames: true },
+            func: () => window.getSelection()?.toString() ?? ""
+        });
+        return results.map((r) => (r.result ?? "").trim()).find(Boolean) ?? "";
+    } catch {
+        return ""; // Browser pages and add-on stores can't be read.
+    }
 }
 
-window.addEventListener("unload", closeExt);
-
-function openExt() {
-  browser.storage.local.get("selectionText").then((result) => {
-    document.getElementById("selectionText").textContent =
-      result.selectionText || "No text selected.";
-  });
+async function showSelection() {
+    const onPage = await selectionOnPage();
+    // Set when the popup was opened from the context menu.
+    const stored = await api.storage.local.get("selectionText");
+    await api.storage.local.remove("selectionText");
+    selectionText = onPage || stored.selectionText || "";
+    document.getElementById("selectionText").textContent = selectionText || "No text selected.";
 }
 
-window.addEventListener("load", openExt);
+function send(type) {
+    api.runtime.sendMessage({ type, selectionText, promptText: document.getElementById("promptText").value.trim() });
+}
 
-document.getElementById("open-settings-btn").addEventListener("click", () => {
-  browser.runtime.sendMessage({
-    type: "settings-btn-clicked-event",
-  });
-});
+document.getElementById("open-settings-btn").addEventListener("click", () => send("open-settings"));
+document.getElementById("prompt-btn").addEventListener("click", () => send("prompt"));
+document.getElementById("translate-btn").addEventListener("click", () => send("translate"));
 
-document.getElementById("prompt-btn").addEventListener("click", () => {
-  browser.runtime.sendMessage({
-    type: "prompt--btn-clicked-event",
-    promptText: document.getElementById("promptText").value,
-  });
-});
-
-document.getElementById("translate-btn").addEventListener("click", () => {
-  browser.runtime.sendMessage({
-    type: "translate-btn-clicked-event",
-    promptText: document.getElementById("promptText").value,
-  });
-});
+showSelection();

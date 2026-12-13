@@ -3,27 +3,22 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Prompt LLM — Settings</title>
+    <title>ProLLM — Settings</title>
     <link rel="stylesheet" href="../styles/theme.css">
 </head>
 
 <body>
 
     <header class="app-header">
-        <img src="../../assets/icon.png" alt="" class="app-icon" />
-        <span class="app-name">Prompt LLM Settings</span>
+        <img src="../../assets/icon-96.png" alt="" class="app-icon" />
+        <span class="app-name">ProLLM Settings</span>
         <button id="theme-toggle" class="icon-btn" title="Toggle theme">🌓</button>
     </header>
 
     <div class="card">
-        <h5>Prompt LLM with selected text</h5>
+        <h5>Ask about selected text</h5>
         <label for="systemPrompt">System prompt</label>
         <textarea id="systemPrompt" rows="4" placeholder="Enter system prompt..."></textarea>
-        <!-- <div class="checkbox-row">
-            <input type="checkbox" id="useDefaultLlmProvider" />
-            <label for="useDefaultLlmProvider">Use default LLM provider</label>
-        </div> -->
-
         <div id="provider-fields">
             <label for="llmProvider">LLM provider</label>
             <select id="llmProvider">
@@ -61,6 +56,7 @@
 
     <p class="hint">The downloaded file includes your API key in plaintext — store it securely.</p>
 
+    <script src="../scripts/api.js"></script>
     <script src="../scripts/theme.js"></script>
     <script src="../scripts/settings.js"></script>
 
