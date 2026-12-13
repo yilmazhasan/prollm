@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prollm playground</title>
+  <meta name="description" content="Try a prompt with your own API key, then copy the matching prollm command.">
+  <meta property="og:title" content="prollm playground">
+  <meta property="og:description" content="Try a prompt with your own API key, then copy the matching prollm command.">
+  <link rel="icon" href="/icon-32.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/playground.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/icon-128.png" alt="">prollm</a>
+    <nav aria-label="Main">
+      <a href="/playground" aria-current="page">Playground</a>
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/yilmazhasan/prollm">GitHub</a>
+    </nav>
+  </header>
+  <main class="wrap page">
+    <h1>Playground</h1>
+    <p>Try a prompt with your own API key, then copy the matching command. Your key and prompt go straight from this page to the provider. The key is not saved, and is gone when you reload.</p>
+    <div class="bench">
+      <form id="form" autocomplete="off">
+        <fieldset>
+          <legend>Provider</legend>
+          <div class="choices">
+            <label><input type="radio" name="provider" value="openai" checked>OpenAI</label>
+            <label><input type="radio" name="provider" value="anthropic">Claude</label>
+            <label><input type="radio" name="provider" value="mistral">Mistral</label>
+          </div>
+        </fieldset>
+        <div>
+          <label for="key" id="key-label">OpenAI API key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-hint">
+          <p class="hint" id="key-hint">The provider bills this key for what you run.</p>
+        </div>
+        <div class="row">
+          <div>
+            <label for="model">Model</label>
+            <input id="model" autocomplete="off" spellcheck="false" autocapitalize="off">
+          </div>
+          <div id="temperature-field">
+            <label for="temperature">Temperature</label>
+            <input id="temperature" type="number" min="0" max="2" step="any" placeholder="default">
+          </div>
+        </div>
+        <div>
+          <label for="system">System prompt (optional)</label>
+          <textarea id="system" rows="2"></textarea>
+        </div>
+        <div>
+          <label for="prompt">Prompt</label>
+          <textarea id="prompt" rows="6">Explain what a Unix pipe is in two sentences.</textarea>
+        </div>
+        <div class="run">
+          <button id="run">Run</button>
+          <span class="hint">or Ctrl+Enter in the prompt</span>
+        </div>
+      </form>
+      <div class="result">
+        <div>
+          <h2 class="label">Answer</h2>
+          <div class="answer pixel" id="answer"></div>
+          <div class="bar">
+            <p id="status" role="status"></p>
+            <button type="button" id="copy-answer" hidden>Copy answer</button>
+          </div>
+        </div>
+        <div>
+          <h2 class="label">The same thing in your terminal</h2>
+          <div class="command pixel" data-copy><code id="command"></code></div>
+          <p class="hint">Set the provider up once with:</p>
+          <div class="command pixel" data-copy><code id="setup"></code></div>
+        </div>
+      </div>
+    </div>
+    <noscript><p>The playground needs JavaScript.</p></noscript>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>prollm is open source under the MIT license.</span>
+      <a href="https://www.npmjs.com/package/prollm">npm</a>
+      <a href="https://pypi.org/project/prollm/">PyPI</a>
+      <a href="https://addons.mozilla.org/firefox/addon/prollm/">Firefox</a>
+    </div>
+  </footer>
+</body>
+</html>

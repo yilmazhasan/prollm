@@ -7,6 +7,7 @@ Prompt AI models from your terminal and your browser, with your own API key.
 | [`cli/`](cli)              | The `prollm` command (TypeScript)       | [`prollm`](https://www.npmjs.com/package/prollm) on npm |
 | [`extension/`](extension)  | Browser extension for Firefox and Chrome | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prollm/) |
 | [`python/`](python)        | The same idea in Python, without dependencies       | [`prollm`](https://pypi.org/project/prollm/) on PyPI (formerly `prompt-llm`) |
+| [`web/`](web)              | Website and playground                  | Vercel |
 
 ```sh
 npm install -g prollm

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prollm privacy</title>
+  <meta name="description" content="What prollm stores and sends, and where.">
+  <meta property="og:title" content="prollm privacy">
+  <meta property="og:description" content="What prollm stores and sends, and where.">
+  <link rel="icon" href="/icon-32.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/icon-128.png" alt="">prollm</a>
+    <nav aria-label="Main">
+      <a href="/playground">Playground</a>
+      <a href="/support">Support</a>
+      <a href="/privacy" aria-current="page">Privacy</a>
+      <a href="https://github.com/yilmazhasan/prollm">GitHub</a>
+    </nav>
+  </header>
+  <main class="wrap page">
+    <h1>Privacy</h1>
+    <p>This covers the prollm command line tools, the browser extension and this website. Last updated 13 December 2026.</p>
+
+    <h2>In short</h2>
+    <p>The prollm developers do not receive your prompts, your selected text, your answers or your API keys. prollm has no server, no accounts, no analytics and no ads. What you send goes directly to the AI provider you choose.</p>
+
+    <h3>What is sent to the provider</h3>
+    <p>When you run a prompt, prollm sends your prompt, your system prompt, the text you selected or piped in, and your API key to the provider you configured, such as OpenAI, Anthropic or Mistral. The provider handles it under its own privacy policy and bills your key.</p>
+
+    <h3>Browser extension</h3>
+    <p>The extension reads the text you selected only when you open it or choose it from the right-click menu. It sends that text only when you click Prompt. Translate sends only what you typed. Your API key, provider, system prompt, language and theme are kept in the browser's extension storage on your device, unencrypted. The selected text is kept there briefly while a prompt is opened. Removing the extension deletes all of it.</p>
+
+    <h3>Command line</h3>
+    <p>Profiles, including any API key you enter, are saved in a file on your computer that only your user account can read. The npm version copies answers to your clipboard unless you turn that off.</p>
+
+    <h3>This website</h3>
+    <p>The playground keeps your key and prompt in the page's memory only. The site sets no cookies and loads nothing from other companies. It is hosted on Vercel, which processes technical data such as IP addresses to deliver and protect the site.</p>
+
+    <h3>Use of data</h3>
+    <p>Data is used only to do what you asked: send your prompt and show the answer. It is not sold, not used for advertising or credit decisions, and not passed to anyone other than your chosen provider. The extension's use of information follows the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
+
+    <h3>Questions</h3>
+    <p>Open an issue on <a href="https://github.com/yilmazhasan/prollm/issues">GitHub</a>. Issues are public, so never include an API key.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>prollm is open source under the MIT license.</span>
+      <a href="https://www.npmjs.com/package/prollm">npm</a>
+      <a href="https://pypi.org/project/prollm/">PyPI</a>
+      <a href="https://addons.mozilla.org/firefox/addon/prollm/">Firefox</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prollm support</title>
+  <meta name="description" content="Help with the prollm browser extension, command line tools and playground.">
+  <meta property="og:title" content="prollm support">
+  <meta property="og:description" content="Help with the prollm browser extension, command line tools and playground.">
+  <link rel="icon" href="/icon-32.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/icon-128.png" alt="">prollm</a>
+    <nav aria-label="Main">
+      <a href="/playground">Playground</a>
+      <a href="/support" aria-current="page">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/yilmazhasan/prollm">GitHub</a>
+    </nav>
+  </header>
+  <main class="wrap page">
+    <h1>Support</h1>
+    <p>Something not working, or an idea to share? Open an issue on GitHub. Say which part of prollm you use, its version, your browser or system, and the exact error message.</p>
+    <p><a class="button" href="https://github.com/yilmazhasan/prollm/issues/new">Open an issue</a></p>
+    <p>Issues are public, so never include an API key. If you have shared one by mistake, revoke it at your provider right away.</p>
+
+    <h2>Browser extension</h2>
+    <h3>How do I set it up?</h3>
+    <p>Open prollm from the toolbar and click Settings. Choose OpenAI, Mistral or Claude, enter an API key from that provider, and save.</p>
+    <h3>It says "No text selected"</h3>
+    <p>Select the text first, then open prollm. Browsers do not let extensions read their own pages, such as settings and the add-on stores, and some embedded frames and PDF viewers cannot be read either.</p>
+    <h3>It says no API key is configured</h3>
+    <p>Open Settings, enter the key and click Save settings. In version 1.0 for Firefox saving did not work, so update to 1.1.0 or newer.</p>
+    <h3>How do I remove my key?</h3>
+    <p>Clear the API key box in Settings and save, or remove the extension.</p>
+
+    <h2>API keys and errors</h2>
+    <h3>Where do I get a key?</h3>
+    <p>From your provider: <a href="https://platform.openai.com/api-keys">OpenAI</a>, <a href="https://platform.claude.com/settings/keys">Claude</a> or <a href="https://console.mistral.ai/api-keys">Mistral</a>. A ChatGPT or Claude subscription is not an API key. API use is billed separately.</p>
+    <h3>Error 401</h3>
+    <p>The provider did not accept the key. Check that it is complete and belongs to the provider you chose.</p>
+    <h3>Error 429</h3>
+    <p>You have reached a rate limit, or the account has no credit left. Check the usage page at your provider.</p>
+
+    <h2>Command line</h2>
+    <p>Run <code>prollm --help</code>, or read the guide for the <a href="https://github.com/yilmazhasan/prollm/tree/main/cli#readme">npm version</a> or the <a href="https://github.com/yilmazhasan/prollm/tree/main/python#readme">Python version</a>.</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>prollm is open source under the MIT license.</span>
+      <a href="https://www.npmjs.com/package/prollm">npm</a>
+      <a href="https://pypi.org/project/prollm/">PyPI</a>
+      <a href="https://addons.mozilla.org/firefox/addon/prollm/">Firefox</a>
+    </div>
+  </footer>
+</body>
+</html>

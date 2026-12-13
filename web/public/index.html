@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prollm: ask AI from your terminal</title>
+  <meta name="description" content="Prompt OpenAI, Claude and compatible models from your terminal and browser, with your own API key.">
+  <meta property="og:title" content="prollm: ask AI from your terminal">
+  <meta property="og:description" content="Prompt OpenAI, Claude and compatible models from your terminal and browser, with your own API key.">
+  <link rel="icon" href="/icon-32.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/site.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/icon-128.png" alt="">prollm</a>
+    <nav aria-label="Main">
+      <a href="/playground">Playground</a>
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/yilmazhasan/prollm">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div>
+        <h1>Ask AI without leaving your terminal.</h1>
+        <p class="lead">prollm sends a prompt to OpenAI, Claude or any compatible model and prints the answer. Pipe files in, pipe answers out. You use your own API key.</p>
+        <div class="command pixel" data-copy><code>npm install -g prollm</code></div>
+        <div class="actions">
+          <a class="button" href="/playground">Try the playground</a>
+          <a href="https://github.com/yilmazhasan/prollm/tree/main/cli#readme">Read the docs</a>
+        </div>
+      </div>
+      <pre class="terminal pixel" aria-label="Example terminal session"><code>$ <b>prollm</b> What is the capital of France?
+<span class="out">Paris.
+(copied to clipboard)</span>
+
+$ git diff | <b>prollm</b> Write a commit message
+<span class="out">Fix timeout when the server sends no data</span>
+
+$ <b>prollm</b> --json 'Capital of Italy, as {"city"}' | jq .city
+<span class="out">"Rome"</span></code></pre>
+    </section>
+
+    <section class="part">
+      <div class="wrap split">
+        <div>
+          <h2>In the terminal</h2>
+          <p>Run <code>prollm init</code> once to choose a provider. It finds keys you have already exported and reads them when you prompt, without copying them.</p>
+          <p>Keep a profile for each model or job, and switch with <code>-p</code>. Local models through Ollama need no key.</p>
+        </div>
+        <div>
+          <h3>Node.js 22.12 or newer</h3>
+          <div class="command pixel" data-copy><code>npm install -g prollm</code></div>
+          <h3>Python 3.10 or newer, no dependencies</h3>
+          <div class="command pixel" data-copy><code>pipx install prollm</code></div>
+          <p class="hint">Both install a command called prollm, with different options. Pick one.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap split">
+        <div>
+          <h2>In the browser</h2>
+          <p>Select text on a page, open prollm and ask about it. It can also translate what you type. It works with OpenAI, Claude and Mistral, and reads your selection only when you open it.</p>
+          <p><a class="button" href="https://addons.mozilla.org/firefox/addon/prollm/">Get it for Firefox</a></p>
+          <p class="hint">For Chrome, <a href="https://github.com/yilmazhasan/prollm/tree/main/extension#readme">load it from source</a> for now.</p>
+        </div>
+        <img class="pixel" src="/popup.png" width="480" height="545" alt="The prollm popup: the selected text, a prompt box, and Prompt, Translate and Settings buttons.">
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap">
+        <h2>Your key goes only to your provider</h2>
+        <p>prollm has no server and no account. Requests go straight from your computer to the provider you chose. <a href="/privacy">What is stored, and where</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>prollm is open source under the MIT license.</span>
+      <a href="https://www.npmjs.com/package/prollm">npm</a>
+      <a href="https://pypi.org/project/prollm/">PyPI</a>
+      <a href="https://addons.mozilla.org/firefox/addon/prollm/">Firefox</a>
+    </div>
+  </footer>
+</body>
+</html>

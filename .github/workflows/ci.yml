@@ -42,6 +42,17 @@ jobs:
       - run: npm test
       - run: npm run package
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm test
+        working-directory: web
+
   python:
     runs-on: ubuntu-latest
     strategy:
