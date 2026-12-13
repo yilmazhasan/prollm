@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { newProfile, SETTINGS, type Profile } from './settings.js';
 
 export interface Config {
@@ -73,19 +73,24 @@ export function configIsExposed(): boolean {
   }
 }
 
-/** The file holds API keys, so it is written owner-only, and atomically. */
-export function saveConfig(config: Config): void {
-  mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  const tmp = `${configPath()}.${process.pid}.tmp`;
+/** Writes a file only its owner can read, atomically, creating its directory if needed. */
+export function writePrivate(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const tmp = `${path}.${process.pid}.tmp`;
   try {
     // `wx` refuses to follow a symlink or reuse a file someone else created.
-    writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+    writeFileSync(tmp, text, { mode: 0o600, flag: 'wx' });
     chmodSync(tmp, 0o600);
-    renameSync(tmp, configPath());
+    renameSync(tmp, path);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;
   }
+}
+
+/** The file holds API keys. */
+export function saveConfig(config: Config): void {
+  writePrivate(configPath(), `${JSON.stringify(config, null, 2)}\n`);
 }
 
 const isValidName = (name: string) => /^[A-Za-z0-9][\w.-]*$/.test(name);

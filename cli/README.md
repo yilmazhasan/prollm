@@ -1,12 +1,13 @@
 # prollm
 
-In a __single turn__; prompt AI models from your terminal. Text in, text out, copied to your clipboard.
+Prompt AI models from your terminal. Ask one question and get the answer on your clipboard, or have a conversation.
 
 ```sh
 npm install -g prollm
 
 prollm init                              # once: pick a provider, find or enter an API key
 prollm What is the capital of France?
+prollm chat                              # a conversation, saved so you can resume it
 ```
 
 `prollm` is the command with an alias `proai`, both are the same command. Requires Node.js 22.12 or newer.
@@ -65,7 +66,7 @@ prollm --schema city.json Describe Paris     # JSON following the JSON Schema in
 prollm --tools tools.json Weather in Paris?  # function calling, see below
 ```
 
-- Each call is a single question and answer; there is no conversation history.
+- Each call is a single question and answer; for a conversation, see [Chat](#chat).
 - In a terminal the answer is shown as it is written; piped output is written when complete
   (`--stream` streams it too). `--json`, `--schema` and `--tools` always wait for the complete reply.
 - The answer is copied to the clipboard.
@@ -73,9 +74,38 @@ prollm --tools tools.json Weather in Paris?  # function calling, see below
 - If the whole answer is JSON (bare or in a code fence) it is pretty-printed,
   and colored when printed to a terminal.
 - Options go before the prompt. After the first word, everything is prompt text.
-  To start a prompt with `init` or `profile`, put `--` first: `prollm -- init a git repo how?`
+  To start a prompt with `init`, `profile` or `chat`, put `--` first: `prollm -- init a git repo how?`
 - Escape sequences in answers are removed when printing to a terminal, so a reply cannot
   rewrite your screen or clipboard. Piped output is left as is.
+
+## Chat
+
+```sh
+prollm chat                          # start a conversation
+prollm chat -p work Help me plan     # with another profile and a first message
+prollm chat Summarize this < notes.md
+prollm chat --resume                 # continue the latest chat
+prollm chat --resume 20261213-7b6415 # continue a certain one
+prollm chat ls                       # list saved chats
+prollm chat rm 20261213-7b6415       # delete one, or all with --all
+```
+
+| Command | |
+| --- | --- |
+| `/new` | start over |
+| `/model [name]` | show or change the model |
+| `/system [text]` | show or change the system prompt; `/system -` removes it |
+| `/copy` | copy the last answer |
+| `/history` | show the conversation so far |
+| `/usage` | tokens used in this session, if the server reports them |
+| `/exit` | leave, like Ctrl+D |
+
+- Ctrl+C stops an answer and keeps what arrived. At an empty prompt it leaves.
+- End a line with `\` to continue on the next one. Pasted text can have several lines.
+- Chats are saved in `conversations/` in the config directory, readable only by you, until you delete them.
+  They contain everything you and the model wrote, but no API keys. `--no-save` keeps a chat off the disk.
+- Every message sends the conversation again, so long chats cost more. Above `CHAT_LIMIT` characters the oldest
+  messages are no longer sent, and prollm says so.
 
 ## JSON output
 
@@ -153,6 +183,7 @@ prollm profile rm work
 | `TOP_P`             | `--top-p`                          | API default                 |
 | `MAX_TOKENS`        | `--max-tokens`                     | API default                 |
 | `TIMEOUT`           | `--timeout` (seconds without data) | 600                         |
+| `CHAT_LIMIT`        | `--chat-limit` (characters)        | 400000                      |
 | `COPY_TO_CLIPBOARD` | `--copy` / `--no-copy`             | yes                         |
 | `STREAM`            | `--stream` / `--no-stream`         | yes, in a terminal          |
 | `FORMAT_JSON`       | `--format-json` / `--no-format-json` | yes                       |

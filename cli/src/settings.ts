@@ -1,6 +1,8 @@
 export const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_MODEL = 'gpt-4o-mini';
 export const DEFAULT_TIMEOUT = 600;
+/** Roughly 100,000 tokens of English. */
+export const DEFAULT_CHAT_LIMIT = 400_000;
 
 export interface Profile {
   apiKey: string;
@@ -13,6 +15,8 @@ export interface Profile {
   maxTokens?: number;
   /** Seconds to wait for the API; unset means DEFAULT_TIMEOUT. */
   timeout?: number;
+  /** Most characters of history sent with a chat message; unset means DEFAULT_CHAT_LIMIT. */
+  chatLimit?: number;
   copy: boolean;
   /** Show the answer as it is written, when printing to a terminal. */
   stream: boolean;
@@ -49,6 +53,7 @@ export const SETTINGS: Setting[] = [
   { key: 'topP', label: 'TOP_P', kind: 'number', advanced: true, min: 0, max: 1, description: 'nucleus sampling, 0-1' },
   { key: 'maxTokens', label: 'MAX_TOKENS', kind: 'number', advanced: true, integer: true, min: 1, description: 'maximum tokens in the response' },
   { key: 'timeout', label: 'TIMEOUT', kind: 'number', advanced: true, min: 1, emptyLabel: `${DEFAULT_TIMEOUT}s`, description: `seconds to wait for a response (default ${DEFAULT_TIMEOUT})` },
+  { key: 'chatLimit', label: 'CHAT_LIMIT', kind: 'number', advanced: true, integer: true, min: 1, emptyLabel: `${DEFAULT_CHAT_LIMIT} characters`, description: `characters of history sent in a chat (default ${DEFAULT_CHAT_LIMIT})` },
   { key: 'copy', label: 'COPY_TO_CLIPBOARD', kind: 'boolean', advanced: true, description: 'copy each response to the clipboard' },
   { key: 'stream', label: 'STREAM', kind: 'boolean', advanced: true, description: 'show answers as they are written (in a terminal)' },
   { key: 'formatJson', label: 'FORMAT_JSON', kind: 'boolean', advanced: true, description: 'pretty-print responses that are JSON' },

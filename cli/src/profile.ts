@@ -50,7 +50,7 @@ async function ask(profile: Profile, setting: Setting): Promise<SettingValue> {
   if (setting.kind === 'boolean') {
     return confirm({ message: `${setting.label}?`, default: Boolean(current) });
   }
-  const optional = setting.kind === 'number' ? ' (blank for API default)' : '';
+  const optional = setting.kind === 'number' ? ` (blank for ${setting.emptyLabel ?? 'API default'})` : '';
   const answer = await input({
     message: `${setting.label}${optional}`,
     default: current === undefined || current === '' ? undefined : String(current),

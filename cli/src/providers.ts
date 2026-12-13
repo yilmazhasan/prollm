@@ -33,6 +33,11 @@ function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname.toLowerCase() : '';
 }
 
+/** Servers known to accept `stream_options`, for token counts while streaming. */
+export function reportsUsage(url: string): boolean {
+  return [OPENAI_HOST, ANTHROPIC_HOST].includes(hostOf(url));
+}
+
 /** Local servers (Ollama, LM Studio, ...) usually need no key, and http is fine there. */
 export function isLoopback(url: string): boolean {
   const host = hostOf(url);
