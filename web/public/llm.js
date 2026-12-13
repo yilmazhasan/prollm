@@ -10,9 +10,9 @@ export const PROVIDERS = {
   },
 };
 
-export function buildRequest({ provider, key, model, system, temperature, prompt }) {
+/** `messages` is the conversation so far, ending with the new message of the user. */
+export function buildRequest({ provider, key, model, system, temperature, messages }) {
   const { url, temperature: hasTemperature } = PROVIDERS[provider];
-  const user = { role: 'user', content: prompt };
   if (provider === 'anthropic') {
     return {
       url,
@@ -22,7 +22,7 @@ export function buildRequest({ provider, key, model, system, temperature, prompt
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: { model, max_tokens: 16000, stream: true, ...(system && { system }), messages: [user] },
+      body: { model, max_tokens: 16000, stream: true, ...(system && { system }), messages },
     };
   }
   return {
@@ -32,7 +32,7 @@ export function buildRequest({ provider, key, model, system, temperature, prompt
       model,
       stream: true,
       ...(hasTemperature && temperature !== undefined && { temperature }),
-      messages: [...(system ? [{ role: 'system', content: system }] : []), user],
+      messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages],
     },
   };
 }
@@ -59,7 +59,7 @@ export function readEvent(provider, data) {
   return { ...(text && { text }), ...(choice?.delta?.refusal && { text: choice.delta.refusal }), ...(choice?.finish_reason && { stop: choice.finish_reason }) };
 }
 
-/** Sends the prompt and calls onText with each piece. Resolves to why the answer ended. */
+/** Sends the conversation and calls onText with each piece. Resolves to why the answer ended. */
 export async function ask(options, { onText, signal, fetch: send = fetch }) {
   const { provider } = options;
   const { url, headers, body } = buildRequest(options);
@@ -107,14 +107,15 @@ export async function ask(options, { onText, signal, fetch: send = fetch }) {
 
 const quote = (text) => (/^[\w./:@%+=-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`);
 
-/** The prollm command that sends the same request. */
+/** The prollm command that does the same: one question, or a chat when `prompt` is undefined. */
 export function commandFor({ provider, model, system, temperature, prompt }) {
   const { profile, temperature: hasTemperature } = PROVIDERS[provider];
-  const parts = ['prollm', '-p', profile, '-m', quote(model)];
+  const parts = ['prollm', ...(prompt === undefined ? ['chat'] : []), '-p', profile, '-m', quote(model)];
   if (system) parts.push('-s', quote(system));
   if (hasTemperature && temperature !== undefined) parts.push('--temperature', String(temperature));
+  if (prompt === undefined) return parts.join(' ');
   // Otherwise prollm would read these as options or commands.
-  if (/^-/.test(prompt) || ['init', 'profile', 'p'].includes(prompt)) parts.push('--');
+  if (/^-/.test(prompt) || ['init', 'profile', 'p', 'chat'].includes(prompt)) parts.push('--');
   parts.push(quote(prompt));
   return parts.join(' ');
 }

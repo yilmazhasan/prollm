@@ -1,14 +1,16 @@
 import { ask, commandFor, PROVIDERS } from './llm.js';
+import { renderMarkdown } from './markdown.js';
 
 const $ = (id) => document.getElementById(id);
-const form = $('form');
+const settings = $('settings');
+const log = $('log');
+const prompt = $('prompt');
 const keys = {}; // One per provider, only in memory: gone when the page is closed or reloaded.
 let provider = 'openai';
+let messages = []; // The conversation as it is sent: { role, content }.
 let running;
 
-const providerNow = () => form.elements.provider.value;
-
-function request() {
+function options() {
   const temperature = $('temperature').value.trim();
   return {
     provider,
@@ -16,19 +18,20 @@ function request() {
     model: $('model').value.trim() || PROVIDERS[provider].model,
     system: $('system').value.trim(),
     temperature: temperature === '' ? undefined : Number(temperature),
-    prompt: $('prompt').value.trim(),
   };
 }
 
 function showCommand() {
-  const { prompt, ...rest } = request();
-  $('command').textContent = commandFor({ ...rest, prompt: prompt || 'your prompt' });
+  // A first message is one question; after that it takes a chat.
+  const single = messages.length === 0;
+  $('command').textContent = commandFor({ ...options(), prompt: single ? prompt.value.trim() || 'your question' : undefined });
+  $('command-label').textContent = single ? 'The same thing in your terminal' : 'Chat like this in your terminal';
   $('setup').textContent = PROVIDERS[provider].init;
 }
 
 function switchProvider() {
   keys[provider] = $('key').value;
-  provider = providerNow();
+  provider = settings.elements.provider.value;
   $('key').value = keys[provider] ?? '';
   $('model').value = PROVIDERS[provider].model;
   $('key-label').textContent = `${PROVIDERS[provider].label} API key`;
@@ -41,62 +44,153 @@ function status(text, isError = false) {
   $('status').classList.toggle('error', isError);
 }
 
+function copyButton(className, text) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = 'Copy';
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Copy failed';
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 1500);
+  });
+  return button;
+}
+
+/** Runs `change`, and keeps the newest text in view unless the reader has scrolled up. */
+function following(change) {
+  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  change();
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+
+function addMessage(role, name, detail = '') {
+  const item = document.createElement('article');
+  item.className = `message ${role}`;
+  const who = document.createElement('p');
+  who.className = 'who';
+  const bold = document.createElement('b');
+  bold.textContent = name;
+  who.append(bold, detail);
+  const body = document.createElement('div');
+  body.className = role === 'user' ? 'body' : 'body markdown';
+  item.append(who, body);
+  following(() => log.append(item));
+  return { item, who, body };
+}
+
 const ENDINGS = {
   length: 'Cut off at the token limit.',
   max_tokens: 'Cut off at the token limit.',
-  refusal: 'The model declined to answer this prompt.',
+  refusal: 'The model declined to answer. This message is left out of the conversation.',
   content_filter: "Stopped by the provider's content filter.",
 };
 
-async function run() {
-  const options = request();
-  for (const [id, missing] of [['key', 'Enter your API key first.'], ['prompt', 'Write a prompt first.']]) {
-    if (!options[id]) {
+async function send() {
+  const request = options();
+  const text = prompt.value.trim();
+  for (const [id, value, missing] of [['key', request.key, 'Enter your API key first.'], ['prompt', text, 'Write a message first.']]) {
+    if (!value) {
       status(missing, true);
       $(id).focus();
       return;
     }
   }
-  running = new AbortController();
-  $('run').textContent = 'Stop';
-  $('answer').textContent = '';
-  $('copy-answer').hidden = true;
-  status(`Waiting for ${PROVIDERS[options.provider].label}…`);
+
+  const run = (running = new AbortController());
+  const { label } = PROVIDERS[request.provider];
+  const question = addMessage('user', 'You');
+  question.body.textContent = text;
+  log.scrollTop = log.scrollHeight;
+  const reply = addMessage('assistant', label, request.model);
+  prompt.value = '';
+  $('send').textContent = 'Stop';
+  $('new-chat').hidden = false;
+  log.setAttribute('aria-busy', 'true'); // Read the answer out once, not piece by piece.
+  status(`Waiting for ${label}…`);
+
+  let answer = '';
+  let frame;
+  const draw = () => {
+    frame = undefined;
+    following(() => reply.body.replaceChildren(...renderMarkdown(answer)));
+  };
+  let stop;
+  let problem;
   try {
-    const stop = await ask(options, {
-      signal: running.signal,
-      onText: (text) => {
-        $('answer').append(text); // A text node: an answer can never become HTML.
-        status('Answering…');
+    stop = await ask({ ...request, messages: [...messages, { role: 'user', content: text }] }, {
+      signal: run.signal,
+      onText: (piece) => {
+        answer += piece;
+        if (running === run) status('Answering…');
+        frame ??= requestAnimationFrame(draw); // At most once per frame, however fast it arrives.
       },
     });
-    status(ENDINGS[stop] ?? ($('answer').textContent ? 'Done.' : 'The answer was empty.'), stop in ENDINGS);
   } catch (err) {
-    if (err.name === 'AbortError') status('Stopped.');
-    else status(err.message, true);
-  } finally {
-    running = undefined;
-    $('run').textContent = 'Run';
-    $('copy-answer').hidden = !$('answer').textContent;
+    problem = err;
   }
+  cancelAnimationFrame(frame);
+  if (running !== run) return; // "New chat" was pressed meanwhile.
+  running = undefined;
+  $('send').textContent = 'Send';
+
+  if (answer.trim()) {
+    draw();
+    following(() => {
+      reply.who.append(copyButton('quiet', answer));
+      for (const block of reply.body.querySelectorAll('.code')) block.append(copyButton('copy', block.querySelector('code').textContent));
+    });
+    // What was shown stays part of the conversation, even if it was cut short.
+    if (stop !== 'refusal') messages.push({ role: 'user', content: text }, { role: 'assistant', content: answer });
+  } else {
+    // Nothing came back: take the message out again, so it can be changed and resent.
+    reply.item.remove();
+    question.item.remove();
+    if (!prompt.value) prompt.value = text;
+    $('new-chat').hidden = messages.length === 0 && !log.hasChildNodes();
+  }
+  log.removeAttribute('aria-busy');
+  if (problem?.name === 'AbortError') status('Stopped.');
+  else if (problem) status(problem.message, true);
+  else status(ENDINGS[stop] ?? (answer.trim() ? '' : 'The answer was empty.'), stop in ENDINGS || !answer.trim());
+  showCommand();
 }
 
-form.addEventListener('submit', (event) => {
+function newChat() {
+  const run = running;
+  running = undefined;
+  run?.abort();
+  messages = [];
+  log.replaceChildren();
+  log.removeAttribute('aria-busy');
+  $('send').textContent = 'Send';
+  $('new-chat').hidden = true;
+  status('');
+  showCommand();
+  prompt.focus();
+}
+
+$('composer').addEventListener('submit', (event) => {
   event.preventDefault();
   if (running) running.abort();
-  else run();
+  else send();
 });
-form.addEventListener('input', (event) => (event.target.name === 'provider' ? switchProvider() : showCommand()));
-$('prompt').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !running) form.requestSubmit();
+settings.addEventListener('submit', (event) => event.preventDefault());
+settings.addEventListener('input', (event) => (event.target.name === 'provider' ? switchProvider() : showCommand()));
+prompt.addEventListener('input', showCommand);
+
+// On a touch keyboard Enter is the only way to start a new line, so there only the button sends.
+const touch = matchMedia('(pointer: coarse)').matches;
+$('send-hint').hidden = touch;
+prompt.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || (touch && !event.ctrlKey && !event.metaKey)) return;
+  event.preventDefault();
+  if (!running) send();
 });
-$('copy-answer').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('answer').textContent);
-    status('Copied.');
-  } catch {
-    status('The browser did not allow copying.', true);
-  }
-});
+$('new-chat').addEventListener('click', newChat);
 
 switchProvider();

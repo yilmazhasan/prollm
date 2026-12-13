@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ask, buildRequest, commandFor, PROVIDERS } from '../public/llm.js';
 
-const base = { provider: 'openai', key: 'sk-1', model: 'm', system: '', temperature: undefined, prompt: 'Hi' };
+const base = { provider: 'openai', key: 'sk-1', model: 'm', system: '', temperature: undefined, messages: [{ role: 'user', content: 'Hi' }] };
+const asked = { provider: 'openai', model: 'm', system: '', temperature: undefined };
 
 function reply(chunks, status = 200) {
   return async () => new Response(new ReadableStream({
@@ -28,6 +29,12 @@ test('each provider gets its own request format', () => {
   assert.equal(claude.headers['x-api-key'], 'sk-1');
   assert.equal(claude.body.system, 'Be brief.');
   assert.equal('temperature' in claude.body, false);
+});
+
+test('the whole conversation is sent', () => {
+  const messages = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }];
+  assert.deepEqual(buildRequest({ ...base, provider: 'anthropic', messages }).body.messages, messages);
+  assert.deepEqual(buildRequest({ ...base, system: 'S', messages }).body.messages, [{ role: 'system', content: 'S' }, ...messages]);
 });
 
 test('OpenAI and Mistral streams are read, wherever they are split', async () => {
@@ -55,11 +62,12 @@ test('errors are explained', async () => {
 
 test('the command survives the shell unchanged', () => {
   const prompt = `it's "$HOME" \`id\` $(id)\n!x; rm -rf ~ 'q'`;
-  const command = commandFor({ ...base, model: 'a b', system: "Don't", temperature: 0.2, prompt });
+  const command = commandFor({ ...asked, model: 'a b', system: "Don't", temperature: 0.2, prompt });
   const args = execFileSync('sh', ['-c', command.replace(/^prollm/, `"${process.execPath}" -e 'console.log(JSON.stringify(process.argv.slice(1)))' --`)], { encoding: 'utf8' });
   assert.deepEqual(JSON.parse(args), ['-p', 'openai', '-m', 'a b', '-s', "Don't", '--temperature', '0.2', prompt]);
-  assert.match(commandFor({ ...base, prompt: 'init' }), / -- init$/);
-  assert.match(commandFor({ ...base, prompt: '--help me' }), / -- '--help me'$/);
+  for (const word of ['init', 'chat']) assert.match(commandFor({ ...asked, prompt: word }), new RegExp(` -- ${word}$`));
+  assert.equal(commandFor({ ...asked, system: 'Be brief.' }), "prollm chat -p openai -m m -s 'Be brief.'");
+  assert.match(commandFor({ ...asked, prompt: '--help me' }), / -- '--help me'$/);
 });
 
 test('the security policy allows exactly the providers', () => {
