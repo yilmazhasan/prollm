@@ -4,8 +4,31 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { manifests } from '../build.mjs';
 
+// What the pages load is what the build put together.
+const built = (path) => new URL(`../dist/chrome/src/${path}`, import.meta.url);
+
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const pages = ['popup', 'prompt', 'settings', 'translate'];
+
+/** An element with just enough behavior for the pages and the Markdown renderer. */
+function element(tag = 'div', props = {}) {
+  const node = {
+    tag, value: '', hidden: false, className: '', classes: [], on: {}, children: [],
+    classList: { add: (c) => void node.classes.push(c) },
+    addEventListener: (type, fn) => void (node.on[type] = fn),
+    append: (...nodes) => void node.children.push(...nodes),
+    replaceChildren: (...nodes) => void (node.children = nodes),
+    get textContent() { return node.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); },
+    set textContent(text) { node.children = [String(text)]; },
+    get all() { return node.children.filter((c) => typeof c !== 'string').flatMap((c) => [c, ...c.all]); },
+    querySelectorAll: (selector) => node.all.filter((n) => (selector[0] === '.' ? n.className === selector.slice(1) : n.tag === selector)),
+    querySelector: (selector) => node.querySelectorAll(selector)[0] ?? null,
+  };
+  return Object.assign(node, props);
+}
+
+// The Markdown renderer runs outside the page's context here, so it finds its document globally.
+globalThis.document = { createElement: (tag) => element(tag) };
 
 /** Runs a page's scripts against its real HTML ids. Like a browser, an id that is commented out does not exist. */
 function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) {
@@ -13,7 +36,7 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
   const elements = Object.fromEntries(
     [...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [
       id,
-      { value: '', textContent: '', hidden: new RegExp(`id="${id}"[^>]*\\bhidden\\b`).test(html), classes: [], on: {}, classList: { add(c) { elements[id].classes.push(c); } }, addEventListener(type, fn) { this.on[type] = fn; } },
+      element('div', { hidden: new RegExp(`id="${id}"[^>]*\\bhidden\\b`).test(html) }),
     ]),
   );
   const requests = [];
@@ -28,7 +51,7 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
   const context = vm.createContext({
     window, URLSearchParams, console, setTimeout: () => {},
     navigator: { clipboard: { writeText: async (text) => void copied.push(text) } },
-    document: { getElementById: (id) => elements[id] ?? null, documentElement: { setAttribute() {} }, addEventListener() {} },
+    document: { createElement: (tag) => element(tag), getElementById: (id) => elements[id] ?? null, documentElement: { setAttribute() {} }, addEventListener() {} },
     chrome: {
       storage: { local: storage },
       runtime: { sendMessage: (m) => messages.push(m) },
@@ -40,10 +63,15 @@ function load(page, { stored = {}, query = '', reply = {}, status = 200 } = {}) 
       return { ok: status === 200, status, json: async () => reply };
     },
   });
-  for (const [, src] of html.matchAll(/<script src="\.\.\/([^"]+)"/g)) vm.runInContext(read(src), context, { filename: src });
+  for (const [, src] of html.matchAll(/<script src="\.\.\/([^"]+)"/g)) {
+    vm.runInContext(read(src), context, {
+      filename: src,
+      importModuleDynamically: (name) => import(new URL(name, built(src))),
+    });
+  }
   return { elements, requests, messages, stored, copied };
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 test('settings can be saved and are loaded again, including after an upgrade from 1.0', async () => {
   const page = load('settings', { stored: { llmProvider: '', useDefaultLlmProvider: true } });
@@ -105,6 +133,26 @@ test('answers and translations can be copied, errors cannot', async () => {
     assert.equal(good.elements['copy-btn'].textContent, 'Copied');
     assert.equal(bad.elements['copy-btn'].hidden, true);
   }
+});
+
+test('answers are shown as Markdown, without HTML from the model', async () => {
+  const content = '# Title\n\n**bold** <img src=x onerror=alert(1)>\n\n```sh\nls -l\n```\n\n[ok](https://a.test) [bad](javascript:alert(1)) ![pic](https://b.test/i.png)';
+  const page = load('prompt', { stored: { llmProvider: 'openai', apikey: 'k' }, query: '?promptText=Hi', reply: { choices: [{ message: { content } }] } });
+  await settle();
+  const output = page.elements['prompt-output'];
+  assert.deepEqual(output.classes, ['markdown']);
+  assert.deepEqual(output.all.map((n) => n.tag), ['h3', 'p', 'strong', 'div', 'pre', 'code', 'button', 'p', 'a', 'span', 'a']);
+  assert.ok(output.textContent.includes('<img src=x onerror=alert(1)>'));
+  await output.querySelector('button').on.click();
+  await page.elements['copy-btn'].on.click();
+  assert.deepEqual(page.copied, ['ls -l', content]);
+});
+
+test('translations keep their symbols', async () => {
+  const content = '# 1 * 2 * 3\n* nota';
+  const page = load('translate', { stored: { llmProvider: 'openai', apikey: 'k' }, query: '?promptText=Hi', reply: { choices: [{ message: { content } }] } });
+  await settle();
+  assert.deepEqual(page.elements['translate-output'].children, [content]);
 });
 
 test('problems are shown to the user', async () => {

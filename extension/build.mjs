@@ -1,4 +1,5 @@
 // Builds dist/firefox and dist/chrome: the same source with a different manifest.
+// The Markdown renderer is shared with the website and copied from there.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const root = new URL('./', import.meta.url);
@@ -47,5 +48,8 @@ for (const [target, manifest] of Object.entries(manifests)) {
   const out = new URL(`dist/${target}/`, root);
   mkdirSync(out, { recursive: true });
   for (const dir of ['src', 'assets']) cpSync(new URL(dir, root), new URL(dir, out), { recursive: true });
+  for (const file of ['markdown.js', 'vendor/marked.js', 'vendor/marked-LICENSE.txt']) {
+    cpSync(new URL(`../web/public/${file}`, root), new URL(`src/scripts/${file}`, out));
+  }
   writeFileSync(new URL('manifest.json', out), `${JSON.stringify(manifest, null, 2)}\n`);
 }

@@ -1,7 +1,8 @@
 # prollm browser extension
 
 Ask OpenAI, Claude or Mistral about the text you select, or translate it, with your own API key.
-Firefox (140+) and Chrome (127+) are built from the same source; only the manifest differs (see `build.mjs`).
+Firefox (140+) and Chrome (127+) are built from the same source; only the manifest differs (see `build.mjs`). Answers are shown as Markdown by
+`../web/public/markdown.js`, which the website uses too; translations are shown as plain text.
 
 ```sh
 npm test            # builds, then runs the tests; nothing to install

@@ -9,4 +9,4 @@ async function prompt() {
     return callLlm({ ...settings, provider: settings.llmProvider, userMessages: [selectionText, promptText] });
 }
 
-showResult(document.getElementById("prompt-output"), "Prompting…", prompt);
+showResult(document.getElementById("prompt-output"), "Prompting…", prompt, { markdown: true });

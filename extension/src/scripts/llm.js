@@ -33,12 +33,27 @@ async function callLlm({ provider, apikey, systemPrompt, userMessages }) {
         : callOpenAiCompatible(config, provider, apikey, systemPrompt, messages);
 }
 
-// Shows the text `work` resolves to, with a button to copy it. Always as text: a reply must not be able to add HTML to the page.
-async function showResult(output, waiting, work) {
+// Shows the text `work` resolves to, with a button to copy it. A reply must not be able to add HTML to the
+// page: it is shown as text, or with `markdown` as elements that markdown.js creates itself.
+async function showResult(output, waiting, work, { markdown = false } = {}) {
     output.textContent = waiting;
+    const renderer = markdown ? import("./markdown.js").catch(() => undefined) : undefined;
     try {
         const text = await work();
-        output.textContent = text || "The answer was empty.";
+        const render = text && (await renderer)?.renderMarkdown;
+        if (render) {
+            output.classList.add("markdown");
+            output.replaceChildren(...render(text));
+            for (const block of output.querySelectorAll(".code")) {
+                const button = document.createElement("button");
+                button.className = "copy-code";
+                button.textContent = "Copy";
+                block.append(button);
+                offerCopy(button, block.querySelector("code").textContent);
+            }
+        } else {
+            output.textContent = text || "The answer was empty.";
+        }
         if (text) {
             offerCopy(document.getElementById("copy-btn"), text);
         }
