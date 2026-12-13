@@ -28,7 +28,7 @@ jobs:
         working-directory: rust
     env:
       # Windows users should not need the Visual C++ runtime. Linux (musl) is static anyway.
-      RUSTFLAGS: ${{ runner.os != 'macOS' && '-C target-feature=+crt-static' || '' }}
+      RUSTFLAGS: ${{ !startsWith(matrix.os, 'macos') && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: actions/checkout@v6
       - name: Check that the tag matches the package version
