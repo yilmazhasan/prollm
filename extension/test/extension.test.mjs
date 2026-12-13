@@ -79,6 +79,17 @@ test('a translation is shown as text and empty messages are not sent', async () 
   for (const file of ['llm', 'popup', 'prompt', 'settings', 'translate']) assert.doesNotMatch(read(`scripts/${file}.js`), /innerHTML|insertAdjacentHTML/);
 });
 
+test('translate uses the selection when nothing is typed, and typed text otherwise', async () => {
+  for (const [query, selectionText, expected] of [['?promptText=', 'picked', 'picked'], ['?promptText=typed', 'picked', 'typed'], ['?promptText=', '', undefined]]) {
+    const stored = { llmProvider: 'openai', apikey: 'k', selectionText };
+    const page = load('translate', { stored, query, reply: { choices: [{ message: { content: 'ok' } }] } });
+    await settle();
+    assert.equal(page.requests[0]?.body.messages.at(-1).content, expected);
+    assert.equal('selectionText' in stored, false);
+    if (!expected) assert.match(page.elements['translate-output'].textContent, /Nothing to translate/);
+  }
+});
+
 test('problems are shown to the user', async () => {
   const noKey = load('prompt', { query: '?promptText=Hi' });
   const refused = load('prompt', { stored: { llmProvider: 'openai', apikey: 'bad' }, query: '?promptText=Hi', status: 401, reply: { error: { message: 'Wrong key' } } });

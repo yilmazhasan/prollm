@@ -26,10 +26,8 @@ function openWindow(page, params = {}) {
 api.runtime.onMessage.addListener((message) => {
     if (message.type === "open-settings") {
         openWindow("settings");
-    } else if (message.type === "prompt") {
-        // The selection can be long, so it goes through storage; prompt.js removes it.
-        api.storage.local.set({ selectionText: message.selectionText }).then(() => openWindow("prompt", { promptText: message.promptText }));
-    } else if (message.type === "translate") {
-        openWindow("translate", { promptText: message.promptText });
+    } else if (message.type === "prompt" || message.type === "translate") {
+        // The selection can be long, so it goes through storage; the page that opens removes it.
+        api.storage.local.set({ selectionText: message.selectionText }).then(() => openWindow(message.type, { promptText: message.promptText }));
     }
 });

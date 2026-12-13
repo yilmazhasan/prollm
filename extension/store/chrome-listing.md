@@ -8,7 +8,7 @@ Upload `dist/prollm-chrome.zip` (`npm run package`). Images are in this folder. 
 
 Ask an AI model about the text you are reading, without copying it into another tab.
 
-Select text on a page, open prollm and type your question. You can also translate what you type into nine languages.
+Select text on a page, open prollm and type your question, or click Translate. Nine languages are available, and you can translate text you type too.
 
 • Works with OpenAI, Claude and Mistral
 • Uses your own API key, which is sent only to the provider you choose
@@ -33,7 +33,7 @@ You need an API key from OpenAI, Anthropic or Mistral. The provider bills you fo
 
 ## Privacy
 
-**Single purpose:** Send the user's prompt, with text they selected on a page, to the AI provider they chose, and show the answer.
+**Single purpose:** Ask an AI model about text the user selected on a page or typed, or translate it, using the AI provider they chose and their own API key.
 
 | Permission | Reason |
 | --- | --- |
