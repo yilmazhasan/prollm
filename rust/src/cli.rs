@@ -5,11 +5,12 @@ use std::io::{self, IsTerminal};
 
 use anyhow::{Result, bail};
 use clap::{Arg, ArgAction, ArgMatches, Command};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::api::{Request, ask};
+use crate::api::{Reply, Request, ask, user_message};
 use crate::commands::{self, switch};
 use crate::config::{self, Config};
+use crate::inputs::{load_schema, load_tools, tool_choice};
 use crate::output::{Printer, clean, find_json, pretty};
 use crate::providers::{detect, find_key, is_loopback};
 use crate::settings::{Kind, Profile, SETTINGS, setting};
@@ -79,6 +80,34 @@ fn command() -> Command {
         .arg(value("claude-dir", "Claude config dir whose settings.json has ANTHROPIC_API_KEY (default: ~/.claude)"))
         .arg(Arg::new("force").long("force").help("replace a profile with the same name").action(ArgAction::SetTrue));
 
+    let chat = Command::new("chat")
+        .about("Have a conversation; it is saved so you can resume it")
+        .override_usage("prollm chat [options] [message]...\n       prollm chat ls\n       prollm chat rm <id>...")
+        .disable_help_subcommand(true)
+        .arg(value("profile", "use this profile instead of the default").short('p').value_name("name"))
+        .arg(value("model", "use this model").short('m'))
+        .arg(value("system-prompt", "use this system prompt").short('s').value_name("text"))
+        .arg(value("temperature", "use this temperature, 0-2").value_name("n"))
+        .arg(Arg::new("no-stream").long("no-stream").help("show answers only when complete").action(ArgAction::SetTrue))
+        .arg(
+            Arg::new("resume")
+                .long("resume")
+                .short('r')
+                .value_name("id")
+                .num_args(0..=1)
+                .default_missing_value("")
+                .help("continue a saved chat (default: the latest)"),
+        )
+        .arg(Arg::new("no-save").long("no-save").help("do not save this chat").action(ArgAction::SetTrue))
+        .arg(Arg::new("message").num_args(0..).hide(true))
+        .subcommand(Command::new("ls").about("List saved chats"))
+        .subcommand(
+            Command::new("rm")
+                .about("Delete saved chats")
+                .arg(Arg::new("id").num_args(0..))
+                .arg(Arg::new("all").long("all").help("delete every saved chat").action(ArgAction::SetTrue)),
+        );
+
     Command::new("prollm")
         .version(env!("CARGO_PKG_VERSION"))
         .about("Prompt AI models from your terminal.")
@@ -89,10 +118,11 @@ fn command() -> Command {
              $ prollm What is the capital of France?\n  \
              $ prollm -p work 'Summarize this' < notes.md\n  \
              $ prollm --json 'List three French cities with their population'\n  \
+             $ prollm --tools tools.json 'What is the weather in Paris?'\n  \
+             $ prollm chat\n  \
              $ prollm -- profile is a word I want to ask about",
         )
         .disable_help_subcommand(true)
-        .args_conflicts_with_subcommands(true)
         .arg(value("profile", "use this profile instead of the default").short('p').value_name("name"))
         .arg(value("model", "override the model for this prompt").short('m'))
         .arg(value("system-prompt", "override the system prompt for this prompt").short('s').value_name("text"))
@@ -104,60 +134,72 @@ fn command() -> Command {
                 .help("ask for a JSON reply, and fail if it is not valid JSON")
                 .action(ArgAction::SetTrue),
         )
+        .arg(value("schema", "ask for JSON matching the JSON Schema in this file (implies --json)").value_name("file"))
+        .arg(
+            value("tools", "offer the functions in this JSON file; calls are printed as JSON, not run")
+                .short('t')
+                .value_name("file"),
+        )
+        .arg(value("tool-choice", "auto (default), none, required, or a tool name").value_name("choice"))
         .arg(Arg::new("raw").long("raw").help("do not reformat JSON answers").action(ArgAction::SetTrue))
         .args(on_off("stream", "show the answer as it is written, even when piped", "wait for the complete answer"))
         .args(on_off("copy", "copy the response to the clipboard", "do not copy the response to the clipboard"))
         .arg(Arg::new("prompt").value_name("prompt").num_args(0..).hide(true))
         .subcommand(init)
         .subcommand(profile)
-        // The npm version has it, so it must not be sent as a prompt by accident.
-        .subcommand(
-            Command::new("chat")
-                .hide(true)
-                .disable_help_flag(true)
-                .arg(Arg::new("any").num_args(0..).trailing_var_arg(true).allow_hyphen_values(true)),
-        )
+        .subcommand(chat)
 }
 
 /// The words of a prompt need no quotes, so from the first one on nothing is an option any
 /// more. Puts a `--` there, unless that word is a command.
-fn mark_prompt(command: &Command, mut args: Vec<OsString>) -> Vec<OsString> {
-    let takes_value = |found: Option<&Arg>| found.is_some_and(|arg| arg.get_action().takes_values());
-    let mut i = 0;
+fn mark_prompt(command: &Command, args: &mut Vec<OsString>, mut i: usize) {
+    // An optional value is one if it does not look like an option.
+    let values = |found: Option<&Arg>, next: Option<&OsString>| match found.and_then(Arg::get_num_args) {
+        Some(range) if range.min_values() > 0 => 1,
+        Some(range) if range.max_values() > 0 => {
+            usize::from(next.is_some_and(|n| !n.to_string_lossy().starts_with('-')))
+        }
+        _ => 0,
+    };
     while let Some(arg) = args.get(i) {
-        let text = arg.to_string_lossy();
+        let text = arg.to_string_lossy().into_owned();
+        i += 1;
         if let Some(long) = text.strip_prefix("--") {
             if long.is_empty() {
-                return args;
+                return;
             }
-            i += 1;
-            if !long.contains('=') && takes_value(command.get_arguments().find(|a| a.get_long() == Some(long))) {
-                i += 1;
+            if !long.contains('=') {
+                i += values(command.get_arguments().find(|a| a.get_long() == Some(long)), args.get(i));
             }
         } else if let Some(short) = text.strip_prefix('-').filter(|s| !s.is_empty()) {
-            i += 1;
             // `-m x`, `-mx` and `-jm x` are all possible.
             let mut rest = short.chars();
             while let Some(c) = rest.next() {
-                if takes_value(command.get_arguments().find(|a| a.get_short() == Some(c))) {
-                    i += usize::from(rest.as_str().is_empty());
+                let found = command.get_arguments().find(|a| a.get_short() == Some(c));
+                if found.is_some_and(|a| a.get_action().takes_values()) {
+                    if rest.as_str().is_empty() {
+                        i += values(found, args.get(i));
+                    }
                     break;
                 }
             }
         } else {
-            if command.find_subcommand(&*text).is_none() {
-                args.insert(i, "--".into());
+            match command.find_subcommand(&text) {
+                None => args.insert(i - 1, "--".into()),
+                // The first message of a chat needs no quotes either.
+                Some(chat) if text == "chat" => mark_prompt(chat, args, i),
+                Some(_) => {}
             }
-            return args;
+            return;
         }
     }
-    args
 }
 
 /// Runs the program; the result is its exit status.
-pub fn run(args: Vec<OsString>) -> Result<u8> {
-    let command = command();
-    let args = mark_prompt(&command, args);
+pub fn run(mut args: Vec<OsString>) -> Result<u8> {
+    let mut command = command();
+    command.build();
+    mark_prompt(&command, &mut args, 0);
     let matches = match command.clone().no_binary_name(true).try_get_matches_from(args) {
         Ok(matches) => matches,
         Err(e) => {
@@ -166,9 +208,7 @@ pub fn run(args: Vec<OsString>) -> Result<u8> {
         }
     };
     match matches.subcommand() {
-        Some(("chat", _)) => bail!(
-            "chat is not in the Rust version yet; use the npm version, or `prollm -- chat ...` to send it as a prompt"
-        ),
+        Some(("chat", args)) => crate::chat::run(args, &matches).map(|()| 0),
         Some(("init", args)) => commands::init(args).map(|()| 0),
         Some(("profile", args)) => commands::profile(args).map(|()| 0),
         _ => prompt(&matches, command),
@@ -176,7 +216,7 @@ pub fn run(args: Vec<OsString>) -> Result<u8> {
 }
 
 /// The chosen profile; before any exists, one built from a key found in the environment.
-fn pick_profile(name: Option<&str>) -> Result<Profile> {
+pub fn pick_profile(name: Option<&str>) -> Result<Profile> {
     let config = Config::load()?;
     if config::is_exposed() {
         note(&format!("warning: {} is readable by other users; run chmod 600 on it", config::path().display()));
@@ -196,6 +236,15 @@ fn pick_profile(name: Option<&str>) -> Result<Profile> {
     Ok(config.resolve(name)?.1)
 }
 
+/// The key for a request; warns before it is sent unencrypted.
+pub fn key_for(profile: &Profile) -> Option<String> {
+    let key = find_key(profile)?.key;
+    if profile.base_url().to_lowercase().starts_with("http:") && !is_loopback(profile.base_url()) {
+        note(&format!("warning: sending the API key unencrypted to {}; use https", profile.base_url()));
+    }
+    Some(key)
+}
+
 fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
     let text = |flag: &str| args.get_one::<String>(flag);
     let words: Vec<&str> = args.get_many::<String>("prompt").unwrap_or_default().map(String::as_str).collect();
@@ -206,9 +255,18 @@ fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
         command.print_help()?;
         return Ok(0);
     }
-    let json = args.get_flag("json");
-    if json && args.get_flag("stream") {
-        bail!("--stream cannot be combined with --json");
+    // Read the files first, so a typo fails before anything is sent.
+    let tools = text("tools").map(|path| load_tools(path)).transpose()?;
+    let tool_choice = match (text("tool-choice"), &tools) {
+        (None, _) => None,
+        (Some(_), None) => bail!("--tool-choice needs --tools"),
+        (Some(choice), Some(tools)) => Some(tool_choice(choice, tools)?),
+    };
+    let schema = text("schema").map(|path| load_schema(path)).transpose()?;
+    let json = args.get_flag("json") || schema.is_some();
+    let complete = json || tools.is_some();
+    if complete && args.get_flag("stream") {
+        bail!("--stream cannot be combined with --json, --schema or --tools");
     }
     let temperature = text("temperature").map(|raw| setting("temperature").parse(raw)).transpose()?;
 
@@ -221,16 +279,14 @@ fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
     if let Some(value) = temperature {
         profile.set("temperature", value);
     }
-    let key = find_key(&profile).map(|found| found.key);
-    if key.is_some() && profile.base_url().to_lowercase().starts_with("http:") && !is_loopback(profile.base_url()) {
-        note(&format!("warning: sending the API key unencrypted to {}; use https", profile.base_url()));
-    }
+    let key = key_for(&profile);
 
     let terminal = io::stdout().is_terminal();
     let format = profile.flag("formatJson") && !args.get_flag("raw");
     // By default only terminals get a streamed answer; pipes get it complete.
-    let stream = !json && switch(args, "stream").unwrap_or(profile.flag("stream") && terminal);
-    let request = Request { profile: &profile, api_key: key.as_deref(), prompt: &question, json, stream };
+    let stream = !complete && switch(args, "stream").unwrap_or(profile.flag("stream") && terminal);
+    let messages = vec![user_message(&question)];
+    let request = Request { api_key: key.as_deref(), messages, json, schema, tools, tool_choice, stream };
 
     let mut spinner = Spinner::start();
     let mut printer = Printer::new(
@@ -241,13 +297,18 @@ fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
         terminal,
         format,
     );
-    let result = ask(&request, |piece| printer.push(piece));
+    let result = ask(&profile, &request, || false, |piece| printer.push(piece));
     printer.end();
     let streamed = printer.started;
     spinner.stop();
-    let answer = result?;
+    let Reply { content: answer, tool_calls, .. } = result?;
 
-    let found = if json {
+    let called = !tool_calls.is_empty();
+    // Tool calls are always printed as JSON; what came along with them goes to stderr.
+    let format = format || called;
+    let found = if called {
+        Some(Value::Array(tool_calls))
+    } else if json {
         find_json(&answer, true)
     } else {
         (format && !streamed).then(|| find_json(&answer, false)).flatten()
@@ -264,6 +325,9 @@ fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
             _ => plain.clone(),
         };
         print(&format!("{shown}\n"));
+    }
+    if called && !answer.trim().is_empty() {
+        note(answer.trim());
     }
     let failed = json && found.is_none();
     if failed {
@@ -286,9 +350,12 @@ mod tests {
 
     #[test]
     fn the_prompt_starts_at_the_first_word() {
+        let mut command = command();
+        command.build();
         let marked = |args: &str| {
-            let args = args.split_whitespace().map(OsString::from).collect();
-            mark_prompt(&command(), args).join(" ".as_ref()).into_string().unwrap()
+            let mut args: Vec<_> = args.split_whitespace().map(OsString::from).collect();
+            mark_prompt(&command, &mut args, 0);
+            args.join(" ".as_ref()).into_string().unwrap()
         };
         for (args, expected) in [
             ("explain -m here", "-- explain -m here"),
@@ -303,6 +370,13 @@ mod tests {
             ("p work", "p work"),
             ("init --force", "init --force"),
             ("-s", "-s"),
+            ("chat", "chat"),
+            ("chat hi -m x", "chat -- hi -m x"),
+            ("-p a chat -m x hi", "-p a chat -m x -- hi"),
+            ("chat --resume", "chat --resume"),
+            ("chat -r 20261213-7b6415 hi", "chat -r 20261213-7b6415 -- hi"),
+            ("chat --resume --no-save hi", "chat --resume --no-save -- hi"),
+            ("chat rm --all", "chat rm --all"),
         ] {
             assert_eq!(marked(args), expected);
         }

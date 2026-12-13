@@ -8,6 +8,8 @@ use url::Url;
 pub const DEFAULT_BASE_URL: &str = "https://api.openai.com/v1";
 pub const DEFAULT_MODEL: &str = "gpt-4o-mini";
 pub const DEFAULT_TIMEOUT: f64 = 600.0;
+/// Roughly 100,000 tokens of English.
+pub const DEFAULT_CHAT_LIMIT: usize = 400_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -61,6 +63,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting { key: "topP", flag: "top-p", label: "TOP_P", min: 0.0, max: 1.0, description: "nucleus sampling, 0-1", ..NUMBER },
     Setting { key: "maxTokens", flag: "max-tokens", label: "MAX_TOKENS", integer: true, min: 1.0, description: "maximum tokens in the response", ..NUMBER },
     Setting { key: "timeout", flag: "timeout", label: "TIMEOUT", min: 1.0, empty: "600s", description: "seconds to wait without receiving anything (default 600)", ..NUMBER },
+    Setting { key: "chatLimit", flag: "chat-limit", label: "CHAT_LIMIT", integer: true, min: 1.0, empty: "400000 characters", description: "characters of history sent in a chat (default 400000)", ..NUMBER },
     Setting { key: "copy", flag: "copy", label: "COPY_TO_CLIPBOARD", description: "copy each response to the clipboard", ..BOOL },
     Setting { key: "stream", flag: "stream", label: "STREAM", description: "show answers as they are written (in a terminal)", ..BOOL },
     Setting { key: "formatJson", flag: "format-json", label: "FORMAT_JSON", description: "pretty-print responses that are JSON", ..BOOL },

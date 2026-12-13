@@ -3,7 +3,8 @@
 Prompt OpenAI, Claude and compatible models from your terminal. This is the [`prollm`](https://github.com/yilmazhasan/prollm) command as one
 small program: nothing else to install, and it starts in about a millisecond.
 
-It is new and does less than the npm version, but uses **the same config file**, so you can switch between them.
+It does what the npm version does and uses **the same profiles and saved chats**, so you can switch between them,
+even in the middle of a conversation.
 
 ## Install
 
@@ -34,15 +35,27 @@ prollm -p work -m gpt-4o 'Draft a reply' # another profile and model
 prollm --json 'Two French cities'        # fails if the reply is not JSON
 ```
 
-## Compared with the npm version
+## Chat
 
-| | npm | Rust |
-| --- | --- | --- |
-| Single prompts, piped input, streaming | yes | yes |
-| Profiles, `init`, key lookup | yes | yes |
-| `--json`, formatted JSON, clipboard | yes | yes |
-| `--schema`, `--tools` | yes | not yet |
-| `prollm chat` | yes | not yet |
+```sh
+prollm chat                          # start a conversation
+prollm chat Summarize this < notes.md
+prollm chat --resume                 # continue the latest one, or --resume <id>
+prollm chat ls                       # list saved chats; `prollm chat rm <id>` deletes one, --all deletes all
+```
+
+Type `/` for the list of commands: choose with the arrow keys, Enter runs one, Tab fills it in, Esc closes the list.
+Ctrl+C stops an answer and keeps what arrived. End a line with `\` to continue on the next one, or paste several
+lines. Chats are saved on your computer, readable only by you, until you delete them; `--no-save` turns that off.
+
+## Tools and schemas
+
+```sh
+prollm --tools tools.json 'What is the weather in Paris?'   # prints the calls as JSON, never runs them
+prollm --schema city.json Describe Paris                    # JSON in the shape of a JSON Schema
+```
+
+## Good to know
 
 - Options go before the prompt. After its first word, everything is prompt text.
 - In a terminal the answer is shown as it is written; piped output is written when complete, or with `--stream`.
@@ -50,7 +63,7 @@ prollm --json 'Two French cities'        # fails if the reply is not JSON
 - Escape sequences in answers are removed when printing to a terminal.
 - Copying on Linux needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11).
 
-The [npm version's guide](https://github.com/yilmazhasan/prollm/tree/main/cli#readme) explains profiles and API keys in detail.
+The [npm version's guide](https://github.com/yilmazhasan/prollm/tree/main/cli#readme) explains profiles, API keys and the file formats in detail.
 
 ## Development
 

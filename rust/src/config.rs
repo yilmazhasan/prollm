@@ -150,7 +150,7 @@ impl Config {
 
 /// Writes a file only its owner can read, so that it is never half written:
 /// a temporary file next to it, then a rename.
-fn write_private(path: &Path, text: &str) -> Result<()> {
+pub fn write_private(path: &Path, text: &str) -> Result<()> {
     let dir = path.parent().context("no directory")?;
     if !dir.exists() {
         let mut builder = fs::DirBuilder::new();

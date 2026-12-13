@@ -8,6 +8,7 @@ use dialoguer::{Confirm, Input, Password, Select};
 use serde_json::{Value, json};
 
 use crate::config::{self, Config, check_name};
+use crate::interrupt;
 use crate::providers::{PROVIDERS, Provider, claude_dir, find_key, is_loopback};
 use crate::settings::{Kind, Profile, SETTINGS, Setting, setting};
 use crate::terminal::{print, read_stdin};
@@ -29,10 +30,7 @@ fn require_terminal(hint: &str) -> Result<()> {
         bail!("this needs an interactive terminal; {hint}");
     }
     // The questions hide the cursor, so Ctrl+C has to bring it back.
-    let _ = ctrlc::set_handler(|| {
-        eprint!("\x1b[?25h");
-        std::process::exit(130);
-    });
+    interrupt::install();
     Ok(())
 }
 const USE_FLAGS: &str = "pass settings as flags instead (see --help)";

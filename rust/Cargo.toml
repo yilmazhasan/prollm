@@ -1,6 +1,6 @@
 [package]
 name = "prollm"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Prompt OpenAI, Claude and compatible models from your terminal, with profiles"
@@ -16,6 +16,7 @@ anyhow = "1"
 clap = { version = "4.5", features = ["string"] }
 ctrlc = "3"
 dialoguer = { version = "0.12", default-features = false, features = ["password"] }
+rustyline = { version = "19.0.0", default-features = false, features = ["custom-bindings"] }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["rustls"] }

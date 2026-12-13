@@ -45,6 +45,11 @@ fn host_of(url: &str) -> String {
     Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_lowercase)).unwrap_or_default()
 }
 
+/// Servers known to accept `stream_options`, for token counts while streaming.
+pub fn reports_usage(url: &str) -> bool {
+    [OPENAI_HOST, ANTHROPIC_HOST].contains(&host_of(url).as_str())
+}
+
 /// Local servers usually need no key, and http is fine there.
 pub fn is_loopback(url: &str) -> bool {
     match Url::parse(url).ok().as_ref().and_then(Url::host) {

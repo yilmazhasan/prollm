@@ -363,12 +363,86 @@ fn the_config_is_private_and_a_warning_says_so_when_it_is_not() {
 }
 
 #[test]
-fn chat_is_not_mistaken_for_a_prompt() {
-    let server = answer("ok");
+fn tools_are_offered_and_calls_are_printed_as_json() {
+    let message = json!({ "content": "Checking.", "tool_calls": [
+        { "id": "c1", "type": "function", "function": { "name": "weather", "arguments": "{\"city\":\"Paris\"}" } },
+        { "id": "c2", "type": "function", "function": { "name": "weather", "arguments": "{oops" } },
+    ] });
+    let body = json!({ "choices": [{ "message": message }] }).to_string();
+    let server = serve(move |s| s.write_all(reply("200 OK", "application/json", &body).as_bytes()).unwrap());
     let dir = setup(&server);
-    prollm(&dir).args(["chat", "--resume"]).assert().code(1).stderr(contains("not in the Rust version yet"));
+    let file = dir.path().join("tools.json");
+    std::fs::write(&file, json!([{ "name": "weather", "input_schema": { "type": "object" } }]).to_string()).unwrap();
+    let file = file.to_str().unwrap();
+    let run = prollm(&dir).args(["-t", file, "--tool-choice", "weather", "Weather", "in", "Paris?"]).assert().success();
+    let run = run.stderr("Checking.\n");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&run.get_output().stdout).unwrap(),
+        json!([{ "id": "c1", "name": "weather", "arguments": { "city": "Paris" } }, { "id": "c2", "name": "weather", "arguments": "{oops" }])
+    );
+    let sent = server.sent.recv().unwrap().body;
+    assert_eq!(
+        sent["tools"],
+        json!([{ "type": "function", "function": { "name": "weather", "parameters": { "type": "object" } } }])
+    );
+    assert_eq!(sent["tool_choice"], json!({ "type": "function", "function": { "name": "weather" } }));
+
+    for (args, message) in [
+        (vec!["--tools", "nope.json", "hi"], "no such file"),
+        (vec!["--tool-choice", "auto", "hi"], "needs --tools"),
+        (vec!["--tools", file, "--tool-choice", "x", "hi"], "have: weather"),
+        (vec!["--tools", file, "--stream", "hi"], "cannot be combined"),
+    ] {
+        prollm(&dir).args(args).assert().code(1).stderr(contains(message));
+    }
     assert!(server.sent.try_recv().is_err());
-    prollm(&dir).args(["--", "chat"]).assert().success().stdout("ok\n");
+}
+
+#[test]
+fn a_schema_is_sent_and_the_reply_has_to_be_json() {
+    let server = answer("{\"city\":\"Paris\"}");
+    let dir = setup(&server);
+    let file = dir.path().join("city.json");
+    let schema = json!({ "type": "object", "properties": { "city": { "type": "string" } } });
+    std::fs::write(&file, json!({ "name": "city", "schema": schema, "strict": true }).to_string()).unwrap();
+    prollm(&dir)
+        .args(["--schema", file.to_str().unwrap(), "hi"])
+        .assert()
+        .success()
+        .stdout("{\n  \"city\": \"Paris\"\n}\n");
+    let sent = server.sent.recv().unwrap().body;
+    let expected = json!({ "name": "city", "schema": schema, "strict": true });
+    assert_eq!(sent["response_format"], json!({ "type": "json_schema", "json_schema": expected }));
+    assert!(sent["messages"][0]["content"].as_str().unwrap().contains("\"city\":{\"type\":\"string\"}"));
+}
+
+#[test]
+fn saved_chats_are_listed_and_deleted_and_ids_cannot_reach_other_files() {
+    let dir = setup(&answer("ok"));
+    prollm(&dir).args(["chat", "ls"]).assert().success().stdout("No saved chats.\n");
+    // As the npm version writes it.
+    let chats = dir.path().join("conversations");
+    std::fs::create_dir(&chats).unwrap();
+    for (id, updated) in
+        [("20261213-00000a", "2026-12-13T18:19:05.123Z"), ("20261212-00000b", "2026-12-14T08:00:00.000Z")]
+    {
+        let chat = json!({ "profile": "test", "model": "m", "systemPrompt": "", "id": id, "createdAt": updated, "updatedAt": updated,
+            "messages": [{ "role": "user", "content": "first\n question" }, { "role": "assistant", "content": "x" }] });
+        std::fs::write(chats.join(format!("{id}.json")), chat.to_string()).unwrap();
+    }
+    std::fs::write(chats.join("20261211-00000c.json"), "{").unwrap();
+    prollm(&dir).args(["chat", "ls"]).assert().success().stdout(
+        "20261212-00000b  2026-12-14 08:00  m  first question\n20261213-00000a  2026-12-13 18:19  m  first question\n",
+    );
+    for args in [["chat", "rm", "../config"], ["chat", "--resume", "../config"]] {
+        // Without a keyboard the second one may already fail for that reason.
+        prollm(&dir).args(args).assert().code(1);
+    }
+    prollm(&dir).args(["chat", "rm"]).assert().code(1).stderr(contains("or --all"));
+    prollm(&dir).args(["chat", "rm", "20261213-00000a"]).assert().success().stdout("Deleted 1 chat.\n");
+    prollm(&dir).args(["chat", "rm", "20261213-00000a"]).assert().code(1).stderr(contains("no chat with id"));
+    prollm(&dir).args(["chat", "rm", "--all"]).assert().success().stdout("Deleted 2 chats.\n");
+    assert!(dir.path().join("config.json").exists());
 }
 
 #[test]
