@@ -1,19 +1,40 @@
 # prollm (Rust)
 
-Prompt OpenAI, Claude and compatible models from your terminal. This is the [`prollm`](../cli) command as one
+Prompt OpenAI, Claude and compatible models from your terminal. This is the [`prollm`](https://github.com/yilmazhasan/prollm) command as one
 small program: nothing else to install, and it starts in about a millisecond.
 
 It is new and does less than the npm version, but uses **the same config file**, so you can switch between them.
 
-```sh
-cargo install --path .       # from this directory; not on crates.io yet
+## Install
 
+```sh
+cargo install prollm
+```
+
+Or without Rust: download the file for your system from the
+[releases](https://github.com/yilmazhasan/prollm/releases), unpack it, and put `prollm` on your `PATH`. On Linux,
+for example:
+
+```sh
+curl -L https://github.com/yilmazhasan/prollm/releases/latest/download/prollm-linux-x86_64.tar.gz | tar xz
+install -m 755 prollm-linux-x86_64/prollm ~/.local/bin/
+```
+
+The npm and Python packages install a command with the same name; whichever comes first on your `PATH` runs.
+The downloads are not signed by Apple or Microsoft, so macOS and Windows may ask before running one that came
+through a browser.
+
+## Use
+
+```sh
 prollm init                              # once: pick a provider, find or enter an API key
 prollm What is the capital of France?
 git diff | prollm Write a commit message
 prollm -p work -m gpt-4o 'Draft a reply' # another profile and model
 prollm --json 'Two French cities'        # fails if the reply is not JSON
 ```
+
+## Compared with the npm version
 
 | | npm | Rust |
 | --- | --- | --- |
@@ -29,7 +50,7 @@ prollm --json 'Two French cities'        # fails if the reply is not JSON
 - Escape sequences in answers are removed when printing to a terminal.
 - Copying on Linux needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11).
 
-The [npm version's guide](../cli/README.md) explains profiles and API keys in detail.
+The [npm version's guide](https://github.com/yilmazhasan/prollm/tree/main/cli#readme) explains profiles and API keys in detail.
 
 ## Development
 

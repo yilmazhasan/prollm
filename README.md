@@ -37,5 +37,7 @@ Each part has its own version. Tests run on every push (`.github/workflows/ci.ym
   then push the tag `v<version>`.
 - **Python**: set `__version__` in `python/src/prollm/__init__.py`, commit, then push the tag
   `python-v<version>`. PyPI must first trust this repository and `publish-python.yml`.
+- **Rust**: set the version in `rust/Cargo.toml`, run `cargo check` there so `Cargo.lock` follows, commit, then push
+  the tag `rust-v<version>`. crates.io must first trust this repository and `release-rust.yml`.
 - **Extension**: set the version in `extension/package.json`, run `npm run package` there and upload
   `dist/prollm-firefox.zip` and `dist/prollm-chrome.zip` to the stores.

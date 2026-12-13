@@ -1,0 +1,95 @@
+name: Release Rust
+
+# A tag `rust-v<version>` builds the downloads, publishes the crate unless that version is
+# already on crates.io, and creates the GitHub release. Run by hand, it only builds.
+on:
+  push:
+    tags:
+      - "rust-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    env:
+      # Windows users should not need the Visual C++ runtime. Linux (musl) is static anyway.
+      RUSTFLAGS: ${{ runner.os != 'macOS' && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check that the tag matches the package version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#rust-v}\"" Cargo.toml
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          out=prollm-${{ matrix.name }}
+          mkdir "$out"
+          cp README.md LICENSE target/${{ matrix.target }}/release/prollm${{ runner.os == 'Windows' && '.exe' || '' }} "$out"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$out.zip" "$out" > /dev/null; else tar czf "$out.tar.gz" "$out"; fi
+      - name: Check that it runs
+        run: |
+          # An arm64 Mac runs x86_64 programs with Rosetta.
+          ./prollm-${{ matrix.name }}/prollm --version
+          PROLLM_CONFIG_DIR="$RUNNER_TEMP/prollm" ./prollm-${{ matrix.name }}/prollm profile ls
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prollm-${{ matrix.name }}
+          path: rust/prollm-${{ matrix.name }}.*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Is this version on crates.io already?
+        id: crate
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -A 'prollm release workflow' "https://crates.io/api/v1/crates/prollm/${GITHUB_REF_NAME#rust-v}")
+          echo "status=$status" | tee -a "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+        if: steps.crate.outputs.status == '404'
+      - run: cargo publish --locked
+        if: steps.crate.outputs.status == '404'
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum prollm-* | tee SHA256SUMS
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: dist/prollm-*
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "prollm ${GITHUB_REF_NAME#rust-v} (Rust)" --notes "$NOTES"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            Download the file for your system, unpack it, and put `prollm` somewhere on your `PATH`. Or, with Rust installed: `cargo install prollm`
+
+            What it can do: https://github.com/yilmazhasan/prollm/tree/main/rust#readme
