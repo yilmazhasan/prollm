@@ -1,5 +1,12 @@
 # prollm
 
+[![npm](https://img.shields.io/npm/v/prollm)](https://www.npmjs.com/package/prollm)
+[![PyPI](https://img.shields.io/pypi/v/prollm)](https://pypi.org/project/prollm/)
+[![Firefox](https://img.shields.io/amo/v/prollm?label=firefox)](https://addons.mozilla.org/firefox/addon/prollm/)
+[![CI](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/prollm)](https://github.com/yilmazhasan/prollm/blob/main/LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-GitHub-c4bdf6)](https://github.com/sponsors/yilmazhasan)
+
 Prompt AI models from your terminal and your browser, with your own API key.
 
 | Directory                  | What it is                              | Published as |
@@ -14,6 +21,12 @@ npm install -g prollm
 prollm init
 prollm What is the capital of France?
 ```
+
+[Website](https://prollm.vercel.app) · [Playground](https://prollm.vercel.app/playground) · [Support](https://prollm.vercel.app/support)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), or [sponsor the work](https://github.com/sponsors/yilmazhasan).
 
 ## Releasing
 

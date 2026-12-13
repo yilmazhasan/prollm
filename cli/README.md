@@ -1,5 +1,9 @@
 # prollm
 
+[![npm](https://img.shields.io/npm/v/prollm)](https://www.npmjs.com/package/prollm)
+[![CI](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/prollm)](https://github.com/yilmazhasan/prollm/blob/main/LICENSE)
+
 Prompt AI models from your terminal. Ask one question and get the answer on your clipboard, or have a conversation.
 
 ```sh
@@ -226,7 +230,7 @@ npm uninstall -g askoai
 
 ## Development
 
-In the `cli/` directory of the repository:
+Contributions are welcome, see [CONTRIBUTING.md](https://github.com/yilmazhasan/prollm/blob/main/CONTRIBUTING.md). In the `cli/` directory of the repository:
 
 ```sh
 npm install

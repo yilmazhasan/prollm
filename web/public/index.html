@@ -17,7 +17,7 @@
     <nav aria-label="Main">
       <a href="/playground">Playground</a>
       <a href="/support">Support</a>
-      <a href="/privacy">Privacy</a>
+      <a href="/contribute">Contribute</a>
       <a href="https://github.com/yilmazhasan/prollm">GitHub</a>
     </nav>
   </header>
@@ -31,6 +31,12 @@
           <a class="button" href="/playground">Try the playground</a>
           <a href="https://github.com/yilmazhasan/prollm/tree/main/cli#readme">Read the docs</a>
         </div>
+        <ul class="badges" aria-label="Where to find prollm">
+          <li><a href="https://www.npmjs.com/package/prollm"><span>npm</span> prollm</a></li>
+          <li><a href="https://pypi.org/project/prollm/"><span>PyPI</span> prollm</a></li>
+          <li><a href="https://addons.mozilla.org/firefox/addon/prollm/"><span>Firefox</span> add-on</a></li>
+          <li><a href="https://github.com/yilmazhasan/prollm/blob/main/LICENSE"><span>license</span> MIT</a></li>
+        </ul>
       </div>
       <pre class="terminal pixel" aria-label="Example terminal session"><code>$ <b>prollm</b> What is the capital of France?
 <span class="out">Paris.
@@ -48,7 +54,6 @@ $ <b>prollm</b> --json 'Capital of Italy, as {"city"}' | jq .city
         <div>
           <h2>In the terminal</h2>
           <p>Run <code>prollm init</code> once to choose a provider. It finds keys you have already exported and reads them when you prompt, without copying them.</p>
-          <p>Start a conversation with <code>prollm chat</code> in the npm version, and pick it up later with <code>prollm chat --resume</code>.</p>
           <p>Keep a profile for each model or job, and switch with <code>-p</code>. Local models through Ollama need no key.</p>
         </div>
         <div>
@@ -58,6 +63,24 @@ $ <b>prollm</b> --json 'Capital of Italy, as {"city"}' | jq .city
           <div class="command pixel" data-copy><code>pipx install prollm</code></div>
           <p class="hint">Both install a command called prollm, with different options. Pick one.</p>
         </div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap split">
+        <div>
+          <h2>Have a conversation</h2>
+          <p><code>prollm chat</code> remembers what you said. Type <code>/</code> to pick a command, and press Ctrl+C to stop an answer.</p>
+          <p>Chats are saved on your computer, so you can continue later with <code>prollm chat --resume</code>.</p>
+          <p class="hint">In the npm version. The Python version has a simpler chat that is not saved.</p>
+        </div>
+        <pre class="terminal menu pixel" aria-label="The command list in prollm chat"><code>$ <b>prollm chat</b>
+&gt; /
+<b>❯ /help           show the commands</b>
+<span class="out">  /new            start over
+  /model [name]   show or change the model
+  /copy           copy the last answer
+  /history        show the conversation so far</span></code></pre>
       </div>
     </section>
 
@@ -79,11 +102,20 @@ $ <b>prollm</b> --json 'Capital of Italy, as {"city"}' | jq .city
         <p>prollm has no server and no account. Requests go straight from your computer to the provider you chose. <a href="/privacy">What is stored, and where</a></p>
       </div>
     </section>
+
+    <section class="part">
+      <div class="wrap">
+        <h2>Help make it better</h2>
+        <p>prollm is open source. Report a bug, send a fix, or sponsor the work.</p>
+        <p><a class="button" href="/contribute">Contribute</a></p>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
       <span>prollm is open source under the MIT license.</span>
+      <a href="/privacy">Privacy</a>
       <a href="https://www.npmjs.com/package/prollm">npm</a>
       <a href="https://pypi.org/project/prollm/">PyPI</a>
       <a href="https://addons.mozilla.org/firefox/addon/prollm/">Firefox</a>

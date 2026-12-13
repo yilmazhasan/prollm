@@ -1,5 +1,9 @@
 # prollm
 
+[![PyPI](https://img.shields.io/pypi/v/prollm)](https://pypi.org/project/prollm/)
+[![CI](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/prollm)](https://github.com/yilmazhasan/prollm/blob/main/LICENSE)
+
 ## Version
 ### 0.3.0
 

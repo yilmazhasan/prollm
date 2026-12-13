@@ -50,8 +50,9 @@
     "url": "git+https://github.com/yilmazhasan/prollm.git",
     "directory": "cli"
   },
-  "homepage": "https://github.com/yilmazhasan/prollm#readme",
+  "homepage": "https://prollm.vercel.app",
   "bugs": {
     "url": "https://github.com/yilmazhasan/prollm/issues"
-  }
+  },
+  "funding": "https://github.com/sponsors/yilmazhasan"
 }
