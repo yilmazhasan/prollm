@@ -2,6 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/prollm)](https://www.npmjs.com/package/prollm)
 [![PyPI](https://img.shields.io/pypi/v/prollm)](https://pypi.org/project/prollm/)
+[![crates.io](https://img.shields.io/crates/v/prollm)](https://crates.io/crates/prollm)
 [![Firefox](https://img.shields.io/amo/v/prollm?label=firefox)](https://addons.mozilla.org/firefox/addon/prollm/)
 [![CI](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilmazhasan/prollm/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/prollm)](https://github.com/yilmazhasan/prollm/blob/main/LICENSE)
@@ -14,7 +15,7 @@ Prompt AI models from your terminal and your browser, with your own API key.
 | [`cli/`](cli)              | The `prollm` command (TypeScript)       | [`prollm`](https://www.npmjs.com/package/prollm) on npm |
 | [`extension/`](extension)  | Browser extension for Firefox and Chrome | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prollm/) |
 | [`python/`](python)        | The same idea in Python, without dependencies       | [`prollm`](https://pypi.org/project/prollm/) on PyPI (formerly `prompt-llm`) |
-| [`rust/`](rust)            | The same command as one small program (Rust) | Not released yet |
+| [`rust/`](rust)            | The same command as one small program (Rust) | [`prollm`](https://crates.io/crates/prollm) on crates.io, and [downloads](https://github.com/yilmazhasan/prollm/releases/latest) |
 | [`web/`](web)              | Website and playground                  | Vercel |
 
 ```sh
