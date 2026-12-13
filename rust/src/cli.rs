@@ -1,72 +1,310 @@
-use std::path::PathBuf;
+//! The command line: what is an option, what is a command, and what is the prompt.
 
-use clap::{Args, Parser, Subcommand};
+use std::ffi::OsString;
+use std::io::{self, IsTerminal};
 
-#[derive(Debug, Parser)]
-#[command(name = "proai", version, about = "A profile-based prompt-ai CLI")]
-pub struct Cli {
-    /// Override the config directory (default: ~/.config/proai on Unix)
-    #[arg(long, global = true, env = "PROAI_CONFIG_DIR", value_name = "DIR")]
-    pub config_dir: Option<PathBuf>,
+use anyhow::{Result, bail};
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use serde_json::json;
 
-    #[command(subcommand)]
-    pub command: Command,
+use crate::api::{Request, ask};
+use crate::commands::{self, switch};
+use crate::config::{self, Config};
+use crate::output::{Printer, clean, find_json, pretty};
+use crate::providers::{detect, find_key, is_loopback};
+use crate::settings::{Kind, Profile, SETTINGS, setting};
+use crate::terminal::{Spinner, copy, note, piped_input, print, use_color};
+
+fn value(name: &'static str, help: &'static str) -> Arg {
+    Arg::new(name).long(name).value_name("value").help(help).allow_hyphen_values(true)
 }
 
-#[derive(Debug, Subcommand)]
-pub enum Command {
-    /// Manage profiles
-    #[command(subcommand)]
-    Profile(ProfileCommand),
+/// `--name` and `--no-name`; the last one wins.
+fn on_off(name: &'static str, on: &'static str, off: &'static str) -> [Arg; 2] {
+    let no = format!("no-{name}");
+    [
+        Arg::new(name).long(name).help(on).action(ArgAction::SetTrue).overrides_with(no.clone()),
+        Arg::new(no.clone()).long(no).help(off).action(ArgAction::SetTrue).overrides_with(name),
+    ]
 }
 
-#[derive(Debug, Subcommand)]
-pub enum ProfileCommand {
-    /// Create a profile (prompts for any value not given as a flag)
-    Create(CreateArgs),
-    /// List all profiles
-    List,
-    /// Show a profile (API key is masked)
-    Show {
-        /// Profile name
-        name: String,
-    },
-    /// Delete a profile
-    Delete {
-        /// Profile name
-        name: String,
-        /// Skip the confirmation prompt
-        #[arg(short, long)]
-        yes: bool,
-    },
+fn with_settings(mut command: Command) -> Command {
+    for s in SETTINGS {
+        command = match s.kind {
+            Kind::Bool => command.args(on_off(s.flag, s.description, "turn that off")),
+            _ => command.arg(value(s.flag, s.description)),
+        };
+    }
+    command
 }
 
-#[derive(Debug, Args)]
-pub struct CreateArgs {
-    /// Profile name
-    #[arg(long)]
-    pub name: Option<String>,
+fn command() -> Command {
+    let name = || Arg::new("name").value_name("name");
+    let profile = Command::new("profile")
+        .alias("p")
+        .about("Manage profiles (API key, system prompt, base URL, ...)")
+        .args_conflicts_with_subcommands(true)
+        .disable_help_subcommand(true)
+        .arg(name().help("profile to show (default: the default profile)"))
+        .subcommand(Command::new("ls").alias("list").about("List profiles"))
+        .subcommand(
+            with_settings(
+                Command::new("new").alias("n").about("Create a profile; asks for the settings unless flags are given"),
+            )
+            .arg(name()),
+        )
+        .subcommand(Command::new("default").about("Set the default profile").arg(name().required(true)))
+        .subcommand(
+            Command::new("set")
+                .about("Same as `default`, as a flag")
+                .arg(value("default", "profile to use by default").required(true)),
+        )
+        .subcommand(
+            with_settings(
+                Command::new("configure")
+                    .alias("config")
+                    .about("Change settings of a profile; asks for each unless flags are given"),
+            )
+            .arg(name().help("profile to change (default: the default profile)")),
+        )
+        .subcommand(Command::new("rm").about("Delete a profile").arg(name().required(true)))
+        .subcommand(Command::new("path").about("Print the config file location"));
+    let init = Command::new("init")
+        .about("Set up a profile: pick a provider, find or enter an API key")
+        .arg(value("provider", "skip the questions and use this provider: openai, anthropic, ollama, custom"))
+        .arg(value("name", "profile name (default: the provider)"))
+        .arg(value("api-key", "API key, or - to read it from stdin (default: found in the environment at run time)"))
+        .arg(value("base-url", "API base URL (needed for custom)"))
+        .arg(value("model", "model name (default: the provider's)"))
+        .arg(value("claude-dir", "Claude config dir whose settings.json has ANTHROPIC_API_KEY (default: ~/.claude)"))
+        .arg(Arg::new("force").long("force").help("replace a profile with the same name").action(ArgAction::SetTrue));
 
-    /// API key (prefer the prompt or the env var: flags end up in shell history)
-    #[arg(long, env = "PROAI_API_KEY", hide_env_values = true)]
-    pub api_key: Option<String>,
+    Command::new("prollm")
+        .version(env!("CARGO_PKG_VERSION"))
+        .about("Prompt AI models from your terminal.")
+        .override_usage("prollm [options] <prompt>...\n       prollm <command>")
+        .after_help(
+            "Options go before the prompt. After its first word, everything is prompt text.\n\n\
+             Examples:\n  \
+             $ prollm What is the capital of France?\n  \
+             $ prollm -p work 'Summarize this' < notes.md\n  \
+             $ prollm --json 'List three French cities with their population'\n  \
+             $ prollm -- profile is a word I want to ask about",
+        )
+        .disable_help_subcommand(true)
+        .args_conflicts_with_subcommands(true)
+        .arg(value("profile", "use this profile instead of the default").short('p').value_name("name"))
+        .arg(value("model", "override the model for this prompt").short('m'))
+        .arg(value("system-prompt", "override the system prompt for this prompt").short('s').value_name("text"))
+        .arg(value("temperature", "override the temperature for this prompt, 0-2").value_name("n"))
+        .arg(
+            Arg::new("json")
+                .long("json")
+                .short('j')
+                .help("ask for a JSON reply, and fail if it is not valid JSON")
+                .action(ArgAction::SetTrue),
+        )
+        .arg(Arg::new("raw").long("raw").help("do not reformat JSON answers").action(ArgAction::SetTrue))
+        .args(on_off("stream", "show the answer as it is written, even when piped", "wait for the complete answer"))
+        .args(on_off("copy", "copy the response to the clipboard", "do not copy the response to the clipboard"))
+        .arg(Arg::new("prompt").value_name("prompt").num_args(0..).hide(true))
+        .subcommand(init)
+        .subcommand(profile)
+        // The npm version has it, so it must not be sent as a prompt by accident.
+        .subcommand(
+            Command::new("chat")
+                .hide(true)
+                .disable_help_flag(true)
+                .arg(Arg::new("any").num_args(0..).trailing_var_arg(true).allow_hyphen_values(true)),
+        )
+}
 
-    /// Text to prepend to requests
-    #[arg(long)]
-    pub system_prompt: Option<String>,
+/// The words of a prompt need no quotes, so from the first one on nothing is an option any
+/// more. Puts a `--` there, unless that word is a command.
+fn mark_prompt(command: &Command, mut args: Vec<OsString>) -> Vec<OsString> {
+    let takes_value = |found: Option<&Arg>| found.is_some_and(|arg| arg.get_action().takes_values());
+    let mut i = 0;
+    while let Some(arg) = args.get(i) {
+        let text = arg.to_string_lossy();
+        if let Some(long) = text.strip_prefix("--") {
+            if long.is_empty() {
+                return args;
+            }
+            i += 1;
+            if !long.contains('=') && takes_value(command.get_arguments().find(|a| a.get_long() == Some(long))) {
+                i += 1;
+            }
+        } else if let Some(short) = text.strip_prefix('-').filter(|s| !s.is_empty()) {
+            i += 1;
+            // `-m x`, `-mx` and `-jm x` are all possible.
+            let mut rest = short.chars();
+            while let Some(c) = rest.next() {
+                if takes_value(command.get_arguments().find(|a| a.get_short() == Some(c))) {
+                    i += usize::from(rest.as_str().is_empty());
+                    break;
+                }
+            }
+        } else {
+            if command.find_subcommand(&*text).is_none() {
+                args.insert(i, "--".into());
+            }
+            return args;
+        }
+    }
+    args
+}
 
-    /// Overwrite the profile if it already exists
-    #[arg(long)]
-    pub force: bool,
+/// Runs the program; the result is its exit status.
+pub fn run(args: Vec<OsString>) -> Result<u8> {
+    let command = command();
+    let args = mark_prompt(&command, args);
+    let matches = match command.clone().no_binary_name(true).try_get_matches_from(args) {
+        Ok(matches) => matches,
+        Err(e) => {
+            let _ = e.print();
+            return Ok(u8::from(e.use_stderr()));
+        }
+    };
+    match matches.subcommand() {
+        Some(("chat", _)) => bail!(
+            "chat is not in the Rust version yet; use the npm version, or `prollm -- chat ...` to send it as a prompt"
+        ),
+        Some(("init", args)) => commands::init(args).map(|()| 0),
+        Some(("profile", args)) => commands::profile(args).map(|()| 0),
+        _ => prompt(&matches, command),
+    }
+}
+
+/// The chosen profile; before any exists, one built from a key found in the environment.
+fn pick_profile(name: Option<&str>) -> Result<Profile> {
+    let config = Config::load()?;
+    if config::is_exposed() {
+        note(&format!("warning: {} is readable by other users; run chmod 600 on it", config::path().display()));
+    }
+    if name.is_none()
+        && config.profiles.is_empty()
+        && let Some((provider, profile, found)) = detect()
+    {
+        if io::stderr().is_terminal() {
+            note(&format!(
+                "(no profile yet: using {} with the key from {}; `prollm init` saves one)",
+                provider.label, found.source
+            ));
+        }
+        return Ok(profile);
+    }
+    Ok(config.resolve(name)?.1)
+}
+
+fn prompt(args: &ArgMatches, mut command: Command) -> Result<u8> {
+    let text = |flag: &str| args.get_one::<String>(flag);
+    let words: Vec<&str> = args.get_many::<String>("prompt").unwrap_or_default().map(String::as_str).collect();
+    // Piped input is appended to the prompt: `cat notes.md | prollm summarize this`
+    let parts = [words.join(" ").trim().to_owned(), piped_input()?.trim().to_owned()];
+    let question = parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("\n\n");
+    if question.is_empty() {
+        command.print_help()?;
+        return Ok(0);
+    }
+    let json = args.get_flag("json");
+    if json && args.get_flag("stream") {
+        bail!("--stream cannot be combined with --json");
+    }
+    let temperature = text("temperature").map(|raw| setting("temperature").parse(raw)).transpose()?;
+
+    let mut profile = pick_profile(text("profile").map(String::as_str))?;
+    for (flag, key) in [("model", "model"), ("system-prompt", "systemPrompt")] {
+        if let Some(value) = text(flag) {
+            profile.set(key, Some(json!(value)));
+        }
+    }
+    if let Some(value) = temperature {
+        profile.set("temperature", value);
+    }
+    let key = find_key(&profile).map(|found| found.key);
+    if key.is_some() && profile.base_url().to_lowercase().starts_with("http:") && !is_loopback(profile.base_url()) {
+        note(&format!("warning: sending the API key unencrypted to {}; use https", profile.base_url()));
+    }
+
+    let terminal = io::stdout().is_terminal();
+    let format = profile.flag("formatJson") && !args.get_flag("raw");
+    // By default only terminals get a streamed answer; pipes get it complete.
+    let stream = !json && switch(args, "stream").unwrap_or(profile.flag("stream") && terminal);
+    let request = Request { profile: &profile, api_key: key.as_deref(), prompt: &question, json, stream };
+
+    let mut spinner = Spinner::start();
+    let mut printer = Printer::new(
+        |piece: &str| {
+            spinner.stop();
+            print(piece);
+        },
+        terminal,
+        format,
+    );
+    let result = ask(&request, |piece| printer.push(piece));
+    printer.end();
+    let streamed = printer.started;
+    spinner.stop();
+    let answer = result?;
+
+    let found = if json {
+        find_json(&answer, true)
+    } else {
+        (format && !streamed).then(|| find_json(&answer, false)).flatten()
+    };
+    let plain = match &found {
+        Some(value) if format => pretty(value, false),
+        Some(value) => value.to_string(),
+        None => answer.trim().to_owned(),
+    };
+    if !streamed {
+        let shown = match &found {
+            Some(value) if format && use_color(&io::stdout()) => pretty(value, true),
+            _ if terminal => clean(&plain),
+            _ => plain.clone(),
+        };
+        print(&format!("{shown}\n"));
+    }
+    let failed = json && found.is_none();
+    if failed {
+        note("prollm: the reply is not valid JSON");
+    }
+    if switch(args, "copy").unwrap_or(profile.flag("copy")) {
+        copy(&plain);
+    }
+    Ok(u8::from(failed))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::CommandFactory;
 
     #[test]
-    fn cli_definition_is_valid() {
-        Cli::command().debug_assert();
+    fn the_command_line_is_consistent() {
+        command().debug_assert();
+    }
+
+    #[test]
+    fn the_prompt_starts_at_the_first_word() {
+        let marked = |args: &str| {
+            let args = args.split_whitespace().map(OsString::from).collect();
+            mark_prompt(&command(), args).join(" ".as_ref()).into_string().unwrap()
+        };
+        for (args, expected) in [
+            ("explain -m here", "-- explain -m here"),
+            ("-m x explain --json", "-m x -- explain --json"),
+            ("-mx hi", "-mx -- hi"),
+            ("-jm x hi", "-jm x -- hi"),
+            ("-j hi", "-j -- hi"),
+            ("--model=x hi", "--model=x -- hi"),
+            ("--no-copy hi -- there", "--no-copy -- hi -- there"),
+            ("-- profile ls", "-- profile ls"),
+            ("profile ls", "profile ls"),
+            ("p work", "p work"),
+            ("init --force", "init --force"),
+            ("-s", "-s"),
+        ] {
+            assert_eq!(marked(args), expected);
+        }
     }
 }

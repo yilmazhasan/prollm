@@ -1,15 +1,11 @@
 use std::process::ExitCode;
 
-use clap::Parser;
-use proai::cli::Cli;
-
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    match proai::run(cli) {
-        Ok(()) => ExitCode::SUCCESS,
+    match prollm::cli::run(std::env::args_os().skip(1).collect()) {
+        Ok(code) => ExitCode::from(code),
         Err(err) => {
-            // `{:#}` prints the full anyhow context chain on one line.
-            eprintln!("error: {err:#}");
+            // Messages can quote the server's response, so they are cleaned like answers.
+            prollm::terminal::note_plain(&format!("prollm: {err:#}"));
             ExitCode::FAILURE
         }
     }

@@ -17,6 +17,7 @@ Fork the repository, make a branch, and open a pull request against `main`. Each
 | `cli/` | Node.js 22.12+ | `npm install`, then `npm run check` |
 | `extension/` | Node.js 22.12+ | `npm test` |
 | `python/` | Python 3.10+ | `PYTHONPATH=src python -m unittest discover -s tests` |
+| `rust/` | Rust 1.88+ | `cargo test`, `cargo clippy --all-targets` and `cargo fmt` |
 | `web/` | Node.js 22.12+ | `npm test` |
 
 The tests use local fake servers, so you need no API key and nothing is billed. They also run on every pull request.
