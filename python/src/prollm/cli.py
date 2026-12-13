@@ -1,4 +1,4 @@
-"""Command line interface for prompt_llm."""
+"""Command line interface for prollm."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from . import __version__, profiles
 from .providers import ALIASES, DEFAULT_TIMEOUT, PROVIDERS, LLMError, Result, complete, get_provider, normalize_tools, stream
 
 COMMANDS = {"ask", "chat", "profile", "providers", "version"}
-SHORTCUTS = set(PROVIDERS) | set(ALIASES)  # `prompt_llm openai "..."` == `prompt_llm ask -P openai "..."`
+SHORTCUTS = set(PROVIDERS) | set(ALIASES)  # `prollm openai "..."` == `prollm ask -P openai "..."`
 
 
 class CLIError(Exception):
@@ -82,7 +82,7 @@ def _settings(args: argparse.Namespace) -> dict:
     if not api_key and provider.env_var and not base_url:
         raise CLIError(
             f"No API key for {provider.name}. Set {provider.env_var}, pass --api-key, or save it in a profile: "
-            f"prompt_llm profile save {provider.name} --provider {provider.name} --api-key ..."
+            f"prollm profile save {provider.name} --provider {provider.name} --api-key ..."
         )
     temperature = args.temperature if args.temperature is not None else profile.get("temperature")
     return {
@@ -221,7 +221,7 @@ def cmd_profile_use(args: argparse.Namespace) -> int:
 def cmd_profile_list(args: argparse.Namespace) -> int:
     default, items = profiles.list_all()
     if not items:
-        print("No profiles yet. Create one with: prompt_llm profile save NAME --provider openai --api-key ...")
+        print("No profiles yet. Create one with: prollm profile save NAME --provider openai --api-key ...")
         return 0
     width = max(len(name) for name in items)
     for name, values in sorted(items.items()):
@@ -234,7 +234,7 @@ def cmd_profile_list(args: argparse.Namespace) -> int:
 def cmd_profile_show(args: argparse.Namespace) -> int:
     name, values = profiles.get(args.name)
     if name is None:
-        raise CLIError("No default profile. Pass a profile name or run `prompt_llm profile use NAME`.")
+        raise CLIError("No default profile. Pass a profile name or run `prollm profile use NAME`.")
     if "api_key" in values and not args.show_secrets:
         values["api_key"] = _mask(str(values["api_key"]))
     print(json.dumps({"name": name, **values}, indent=2, sort_keys=True))
@@ -267,7 +267,7 @@ def cmd_version(args: argparse.Namespace) -> int:
 def _request_options(p: argparse.ArgumentParser) -> None:
     g = p.add_argument_group("request options")
     g.add_argument("-p", "--profile", help="profile to use (default: the default profile)")
-    g.add_argument("-P", "--provider", help="provider to use (see `prompt_llm providers`)")
+    g.add_argument("-P", "--provider", help="provider to use (see `prollm providers`)")
     g.add_argument("-m", "--model", help="model name")
     g.add_argument("-s", "--system", help="system prompt")
     g.add_argument("-t", "--temperature", type=float, help="sampling temperature")
@@ -295,9 +295,9 @@ def _add_ask(sub, name: str, **kwargs) -> argparse.ArgumentParser:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="prompt_llm",
+        prog="prollm",
         description="Prompt LLMs from the command line. Without a command, the arguments are a prompt for `ask`.",
-        epilog=f"Provider shortcuts: `prompt_llm <provider> PROMPT` for any of: {', '.join(sorted(SHORTCUTS))}.",
+        epilog=f"Provider shortcuts: `prollm <provider> PROMPT` for any of: {', '.join(sorted(SHORTCUTS))}.",
     )
     parser.add_argument("-V", "--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", metavar="<command>")
@@ -356,7 +356,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args, extra = parser.parse_known_args(argv)
     if extra:
-        # Allow prompt words after options, e.g. `prompt_llm hello -m gpt-5 world`.
+        # Allow prompt words after options, e.g. `prollm hello -m gpt-5 world`.
         if hasattr(args, "prompt") and not any(e.startswith("-") and e != "-" for e in extra):
             args.prompt += extra
         else:

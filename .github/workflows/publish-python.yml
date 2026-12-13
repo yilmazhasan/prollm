@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check that the tag matches the package version
-        run: test "$GITHUB_REF_NAME" = "python-v$(PYTHONPATH=src python -c 'import prompt_llm; print(prompt_llm.__version__)')"
+        run: test "$GITHUB_REF_NAME" = "python-v$(PYTHONPATH=src python -c 'import prollm; print(prollm.__version__)')"
       - run: python -m unittest discover -s tests -v
         env:
           PYTHONPATH: src
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/prompt_llm/
+      url: https://pypi.org/project/prollm/
     permissions:
       id-token: write
     steps:

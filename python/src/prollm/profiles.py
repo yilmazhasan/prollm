@@ -1,4 +1,4 @@
-"""Profiles: named sets of settings stored in ~/.prompt_llm/profiles.json."""
+"""Profiles: named sets of settings stored in ~/.prollm/profiles.json."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import re
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
-HOME = Path(os.environ.get("PROMPT_LLM_HOME") or Path.home() / ".prompt_llm")
+HOME = Path(os.environ.get("PROLLM_HOME") or Path.home() / ".prollm")
+# Where this tool kept its profiles when it was called prompt_llm; only read until something is saved in HOME.
+OLD_HOME = HOME if os.environ.get("PROLLM_HOME") else Path(os.environ.get("PROMPT_LLM_HOME") or Path.home() / ".prompt_llm")
 FIELDS = ("provider", "model", "api_key", "base_url", "system", "temperature")
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
@@ -25,9 +27,9 @@ def _path() -> Path:
 def _migrate_legacy() -> dict:
     """Read 0.1.x files (config.json plus one <name>.json per profile) as profiles."""
     data = {"default": None, "profiles": {}}
-    if not HOME.is_dir():
+    if not OLD_HOME.is_dir():
         return data
-    files = sorted(HOME.glob("*.json"), key=lambda f: f.stem != "config")  # config.json first
+    files = sorted(OLD_HOME.glob("*.json"), key=lambda f: f.stem != "config")  # config.json first
     for file in files:
         name = "default" if file.stem == "config" else file.stem
         if not _NAME.match(name) or name in data["profiles"]:
@@ -45,6 +47,8 @@ def _migrate_legacy() -> dict:
 
 def _load() -> dict:
     path = _path()
+    if not path.exists():
+        path = OLD_HOME / path.name
     if not path.exists():
         return _migrate_legacy()
     try:
@@ -73,7 +77,7 @@ def _save(data: dict) -> None:
 
 def _require(data: dict, name: str) -> dict:
     if name not in data["profiles"]:
-        raise ProfileError(f"Profile {name!r} does not exist. See `prompt_llm profile list`.")
+        raise ProfileError(f"Profile {name!r} does not exist. See `prollm profile list`.")
     return data["profiles"][name]
 
 

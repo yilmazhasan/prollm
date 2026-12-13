@@ -3,14 +3,14 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "prompt_llm"
+name = "prollm"
 dynamic = ["version"]
 dependencies = []
 
 authors = [
   { name="Reego Software", email="reego.software@gmail.com" },
 ]
-description = "A zero-dependency CLI tool to prompt LLMs by reego.software"
+description = "A zero-dependency CLI tool to prompt LLMs"
 keywords = ["llm", "cli", "openai", "anthropic", "claude", "gemini", "mistral", "groq", "ollama", "tool-calling"]
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,11 +22,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/devreegoai/prompt_llm"
-Issues = "https://github.com/devreegoai/prompt_llm/issues"
+Homepage = "https://github.com/yilmazhasan/prollm"
+Issues = "https://github.com/yilmazhasan/prollm/issues"
 
 [project.scripts]
-prompt_llm = "prompt_llm.cli:main"
+prollm = "prollm.cli:main"
 
 [tool.hatch.version]
-path = "src/prompt_llm/__init__.py"
+path = "src/prollm/__init__.py"

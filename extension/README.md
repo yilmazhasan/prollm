@@ -1,4 +1,4 @@
-# ProLLM browser extension
+# prollm browser extension
 
 Ask OpenAI, Claude or Mistral about the text you select, or translate a prompt, with your own API key.
 Firefox (140+) and Chrome (127+) are built from the same source; only the manifest differs (see `build.mjs`).

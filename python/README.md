@@ -1,4 +1,4 @@
-# prompt_llm
+# prollm
 
 ## Version
 ### 0.3.0
@@ -14,7 +14,7 @@ Every provider is included in the base install, so there are no extras to pick.
 ## Installation
 
 ```sh
-pipx install prompt_llm      # or: pip install prompt_llm
+pipx install prollm      # or: pip install prollm
 pip install --editable .     # from a clone
 ```
 
@@ -24,28 +24,28 @@ Requires Python 3.10+.
 
 ```sh
 export OPENAI_API_KEY=sk-...                  # or save the key in a profile (below)
-prompt_llm "Tell me something funny"          # `ask` is the default command
-prompt_llm claude "Explain monads briefly"    # provider shortcut
-prompt_llm chat                               # interactive chat with history
+prollm "Tell me something funny"          # `ask` is the default command
+prollm claude "Explain monads briefly"    # provider shortcut
+prollm chat                               # interactive chat with history
 ```
 
 ## Prompting
 
 ```sh
-prompt_llm Explain monads in one sentence           # quotes are optional
-prompt_llm -m gpt-5 -t 0.2 "Name a color"           # per-call overrides
-git diff | prompt_llm                               # piped input becomes the prompt
-git diff | prompt_llm Write a commit message        # piped input is appended to the prompt
-git diff | prompt_llm "Review" - "Be brief."        # '-' puts it somewhere else
-prompt_llm "Review this code" -f app.py -f util.py  # attach files
-prompt_llm -p work "Hello"                          # use a specific profile
-prompt_llm ask "profile of a cat"                   # use `ask` when the prompt starts with a command word
+prollm Explain monads in one sentence           # quotes are optional
+prollm -m gpt-5 -t 0.2 "Name a color"           # per-call overrides
+git diff | prollm                               # piped input becomes the prompt
+git diff | prollm Write a commit message        # piped input is appended to the prompt
+git diff | prollm "Review" - "Be brief."        # '-' puts it somewhere else
+prollm "Review this code" -f app.py -f util.py  # attach files
+prollm -p work "Hello"                          # use a specific profile
+prollm ask "profile of a cat"                   # use `ask` when the prompt starts with a command word
 ```
 
 | Option | Description |
 |---|---|
 | `-p, --profile NAME` | profile to use (default: the default profile) |
-| `-P, --provider NAME` | provider to use; see `prompt_llm providers` |
+| `-P, --provider NAME` | provider to use; see `prollm providers` |
 | `-m, --model NAME` | model |
 | `-s, --system TEXT` | system prompt |
 | `-t, --temperature N` | sampling temperature |
@@ -64,11 +64,11 @@ Settings are resolved in this order: command line option, then profile, then env
 ### Output and saving results
 
 ```sh
-prompt_llm "Hi" --json                 # {"provider", "model", "text", "tool_calls", "stop_reason", "usage"}
-prompt_llm "Hi" --raw                  # exactly what the provider returned
-prompt_llm "Hi" --out answer.txt       # text
-prompt_llm "Hi" --out result.json      # a .json file gets the --json format
-prompt_llm "Hi" --out raw.json --raw   # the raw response
+prollm "Hi" --json                 # {"provider", "model", "text", "tool_calls", "stop_reason", "usage"}
+prollm "Hi" --raw                  # exactly what the provider returned
+prollm "Hi" --out answer.txt       # text
+prollm "Hi" --out result.json      # a .json file gets the --json format
+prollm "Hi" --out raw.json --raw   # the raw response
 ```
 
 ### Tool calling
@@ -77,7 +77,7 @@ Pass a JSON file with tool definitions. The model's tool calls are printed as JS
 (`id`, `name`, `arguments`) so you can run them yourself or pipe them into another program.
 
 ```sh
-prompt_llm "What's the weather in Paris?" --tools examples/tools.json
+prollm "What's the weather in Paris?" --tools examples/tools.json
 # [{"id": "call_abc", "name": "get_weather", "arguments": {"city": "Paris"}}]
 ```
 
@@ -93,7 +93,7 @@ OpenAI or Anthropic format, and is converted for whichever provider you call:
 ### Chat
 
 ```sh
-prompt_llm chat -p work
+prollm chat -p work
 ```
 
 Keeps the conversation history. `/reset` clears it; `/exit` or Ctrl-D quits.
@@ -101,30 +101,30 @@ Keeps the conversation history. `/reset` clears it; `/exit` or Ctrl-D quits.
 ## Profiles
 
 A profile is a small set of settings: `provider`, `model`, `api_key`, `system`, `temperature`
-and, optionally, `base_url`. Profiles are stored in `~/.prompt_llm/profiles.json` with `600`
-permissions (override the directory with `PROMPT_LLM_HOME`).
+and, optionally, `base_url`. Profiles are stored in `~/.prollm/profiles.json` with `600`
+permissions (override the directory with `PROLLM_HOME`).
 
 ```sh
-prompt_llm profile save work --provider openai --api-key sk-... --model gpt-5-mini
-prompt_llm profile save claude --provider anthropic --api-key sk-ant-... --system "Be concise"
-prompt_llm profile save work --temperature 0.3      # update one setting
-prompt_llm profile save work --unset temperature    # remove a setting
-prompt_llm profile use claude                       # make it the default (alias: load)
-prompt_llm profile list                             # * marks the default
-prompt_llm profile show work                        # API key is masked (--show-secrets)
-prompt_llm profile rm work
+prollm profile save work --provider openai --api-key sk-... --model gpt-5-mini
+prollm profile save claude --provider anthropic --api-key sk-ant-... --system "Be concise"
+prollm profile save work --temperature 0.3      # update one setting
+prollm profile save work --unset temperature    # remove a setting
+prollm profile use claude                       # make it the default (alias: load)
+prollm profile list                             # * marks the default
+prollm profile show work                        # API key is masked (--show-secrets)
+prollm profile rm work
 ```
 
 The first profile you save becomes the default. A profile's `api_key`, `model` and `base_url`
 are only used with that profile's provider, so a key is never sent to another provider
-(`prompt_llm -p work -P groq ...` uses `GROQ_API_KEY`). Keys from environment variables are only sent to
+(`prollm -p work -P groq ...` uses `GROQ_API_KEY`). Keys from environment variables are only sent to
 the provider's own server: a profile with a custom `base_url` needs its own `api_key` if the server wants one.
 
 ### Local and custom endpoints
 
 ```sh
-prompt_llm ollama "Hi"                              # Ollama on localhost:11434, no key needed
-prompt_llm profile save lmstudio --provider openai --base-url http://localhost:1234/v1 --model qwen3
+prollm ollama "Hi"                              # Ollama on localhost:11434, no key needed
+prollm profile save lmstudio --provider openai --base-url http://localhost:1234/v1 --model qwen3
 ```
 
 ## Providers
@@ -145,10 +145,18 @@ prompt_llm profile save lmstudio --provider openai --base-url http://localhost:1
 | NVIDIA NIM | `nvidia` | `NVIDIA_API_KEY` | `meta/llama-3.3-70b-instruct` |
 | Ollama (local) | `ollama` | none | `llama3.2` |
 
+## Coming from prompt_llm
+
+This package was called `prompt_llm` up to 0.2.0. Run `pip uninstall prompt_llm`, install `prollm` and use the
+command `prollm`. Your profiles in `~/.prompt_llm` are found automatically and copied to `~/.prollm` the first
+time you change one. `PROMPT_LLM_HOME` is now `PROLLM_HOME`.
+
+The npm package `prollm` installs a command with the same name; whichever comes first on your `PATH` runs.
+
 ## Upgrading from 0.2.x
 
 - Environment keys such as `OPENAI_API_KEY` are no longer sent to a custom `base_url`. If your proxy or gateway
-  relied on that, save the key: `prompt_llm profile save NAME --api-key ...`.
+  relied on that, save the key: `prollm profile save NAME --api-key ...`.
 - Piped input is now appended to the prompt; before, it was ignored unless you added `-`.
 
 ## Upgrading from 0.1.x

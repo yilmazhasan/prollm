@@ -8,7 +8,7 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from prompt_llm import __version__, cli, profiles
+from prollm import __version__, cli, profiles
 
 
 class FakeResponse(io.BytesIO):
@@ -38,7 +38,7 @@ class CLITestCase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        for patcher in (mock.patch.object(profiles, "HOME", self.home), mock.patch.dict(os.environ, {}, clear=True)):
+        for patcher in (mock.patch.object(profiles, "HOME", self.home), mock.patch.object(profiles, "OLD_HOME", self.home / "old"), mock.patch.dict(os.environ, {}, clear=True)):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.cwd = tempfile.TemporaryDirectory()
@@ -94,11 +94,23 @@ class ProfileTests(CLITestCase):
         self.assertIn("No profiles yet", self.run_cli("profile", "list")[1])
 
     def test_migrates_legacy_config(self):
-        (self.home / "config.json").write_text(json.dumps({"api_key": "old-key", "model": "gpt-4o", "junk": 1}))
-        (self.home / "groq.json").write_text(json.dumps({"api_key": "g-key"}))
+        (self.home / "old").mkdir()
+        (self.home / "old" / "config.json").write_text(json.dumps({"api_key": "old-key", "model": "gpt-4o", "junk": 1}))
+        (self.home / "old" / "groq.json").write_text(json.dumps({"api_key": "g-key"}))
         default, items = profiles.list_all()
         self.assertEqual(default, "default")
         self.assertEqual(items, {"default": {"api_key": "old-key", "model": "gpt-4o"}, "groq": {"api_key": "g-key"}})
+
+
+    def test_reads_prompt_llm_profiles_until_something_is_saved(self):
+        old = self.home / "old" / "profiles.json"
+        old.parent.mkdir()
+        old.write_text(json.dumps({"default": "work", "profiles": {"work": {"model": "m"}}}))
+        before = old.read_text()
+        self.assertEqual(json.loads(self.run_cli("profile", "show")[1]), {"name": "work", "model": "m"})
+        self.run_cli("profile", "save", "new", "--model", "n")
+        self.assertEqual(set(json.loads((self.home / "profiles.json").read_text())["profiles"]), {"work", "new"})
+        self.assertEqual(old.read_text(), before)
 
 
 class AskTests(CLITestCase):
@@ -321,7 +333,7 @@ class MiscTests(CLITestCase):
         self.assertIn("alias: claude", out)
 
     def test_help_without_args(self):
-        self.assertIn("usage: prompt_llm", self.run_cli()[1])
+        self.assertIn("usage: prollm", self.run_cli()[1])
 
 
 if __name__ == "__main__":

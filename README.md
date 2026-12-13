@@ -6,7 +6,7 @@ Prompt AI models from your terminal and your browser, with your own API key.
 | -------------------------- | --------------------------------------- | ------------ |
 | [`cli/`](cli)              | The `prollm` command (TypeScript)       | [`prollm`](https://www.npmjs.com/package/prollm) on npm |
 | [`extension/`](extension)  | Browser extension for Firefox and Chrome | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prompt-llm/) |
-| [`python/`](python)        | The `prompt_llm` command (Python)       | [`prompt-llm`](https://pypi.org/project/prompt-llm/) on PyPI |
+| [`python/`](python)        | The same idea in Python, without dependencies       | `prollm` on PyPI (not released yet; formerly [`prompt-llm`](https://pypi.org/project/prompt-llm/)) |
 
 ```sh
 npm install -g prollm
@@ -20,7 +20,7 @@ Each part has its own version. Tests run on every push (`.github/workflows/ci.ym
 
 - **CLI**: set the version in `cli/package.json` (`npm version <version> --no-git-tag-version`), commit,
   then push the tag `v<version>`.
-- **Python**: set `__version__` in `python/src/prompt_llm/__init__.py`, commit, then push the tag
+- **Python**: set `__version__` in `python/src/prollm/__init__.py`, commit, then push the tag
   `python-v<version>`. PyPI must first trust this repository and `publish-python.yml`.
 - **Extension**: set the version in `extension/package.json`, run `npm run package` there and upload
   `dist/prollm-firefox.zip` and `dist/prollm-chrome.zip` to the stores.

@@ -2,7 +2,7 @@
 const api = globalThis.browser ?? globalThis.chrome;
 
 // Chrome keeps the menu between runs of the service worker; creating it again is then a harmless error.
-api.contextMenus.create({ id: "prollm", title: "Ask ProLLM", contexts: ["selection"] }, () => void api.runtime.lastError);
+api.contextMenus.create({ id: "prollm", title: "Ask prollm", contexts: ["selection"] }, () => void api.runtime.lastError);
 
 api.contextMenus.onClicked.addListener((info) => {
     if (info.menuItemId !== "prollm") {

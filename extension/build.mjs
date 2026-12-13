@@ -7,9 +7,9 @@ const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8
 const icons = Object.fromEntries([16, 32, 48, 96, 128].map((size) => [size, `assets/icon-${size}.png`]));
 const hosts = ['https://api.openai.com/*', 'https://api.anthropic.com/*', 'https://api.mistral.ai/*'];
 const permissions = ['activeTab', 'contextMenus', 'scripting', 'storage'];
-const button = { default_popup: 'src/views/popup.html', default_title: 'ProLLM', default_icon: icons };
+const button = { default_popup: 'src/views/popup.html', default_title: 'prollm', default_icon: icons };
 const common = {
-  name: 'ProLLM',
+  name: 'prollm',
   version,
   description: 'Ask OpenAI, Claude or Mistral about the text you select, with your own API key.',
   icons,

@@ -136,7 +136,7 @@ def _open(url: str, headers: dict, payload: dict, timeout: float):
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "prompt_llm", **headers},
+        headers={"Content-Type": "application/json", "User-Agent": "prollm", **headers},
         method="POST",
     )
     try:
