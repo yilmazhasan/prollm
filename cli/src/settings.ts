@@ -14,6 +14,8 @@ export interface Profile {
   /** Seconds to wait for the API; unset means DEFAULT_TIMEOUT. */
   timeout?: number;
   copy: boolean;
+  /** Show the answer as it is written, when printing to a terminal. */
+  stream: boolean;
   formatJson: boolean;
   /** Where to look for a Claude API key; blank means $CLAUDE_CONFIG_DIR or ~/.claude. */
   claudeDir: string;
@@ -48,6 +50,7 @@ export const SETTINGS: Setting[] = [
   { key: 'maxTokens', label: 'MAX_TOKENS', kind: 'number', advanced: true, integer: true, min: 1, description: 'maximum tokens in the response' },
   { key: 'timeout', label: 'TIMEOUT', kind: 'number', advanced: true, min: 1, emptyLabel: `${DEFAULT_TIMEOUT}s`, description: `seconds to wait for a response (default ${DEFAULT_TIMEOUT})` },
   { key: 'copy', label: 'COPY_TO_CLIPBOARD', kind: 'boolean', advanced: true, description: 'copy each response to the clipboard' },
+  { key: 'stream', label: 'STREAM', kind: 'boolean', advanced: true, description: 'show answers as they are written (in a terminal)' },
   { key: 'formatJson', label: 'FORMAT_JSON', kind: 'boolean', advanced: true, description: 'pretty-print responses that are JSON' },
   {
     key: 'claudeDir',
@@ -66,6 +69,7 @@ export function newProfile(): Profile {
     baseUrl: DEFAULT_BASE_URL,
     model: DEFAULT_MODEL,
     copy: true,
+    stream: true,
     formatJson: true,
     claudeDir: '',
   };

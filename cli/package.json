@@ -1,6 +1,6 @@
 {
   "name": "prollm",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Prompt AI (OpenAI-compatible) models from your terminal, with profiles.",
   "keywords": [
     "openai",
@@ -24,12 +24,13 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test",
-    "prepublishOnly": "npm run check && npm run build"
+    "prepublishOnly": "npm run check && npm run build",
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@inquirer/prompts": "^8.7.2",
@@ -43,5 +44,14 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.0",
     "vitest": "^5.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yilmazhasan/prollm.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/yilmazhasan/prollm#readme",
+  "bugs": {
+    "url": "https://github.com/yilmazhasan/prollm/issues"
   }
 }

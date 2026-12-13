@@ -10,12 +10,16 @@ import { loadSchema, loadTools, parseToolChoice } from './inputs.js';
 import { colorizeJson, extractJson, formatResponse, forStream, useColor } from './output.js';
 import { profileCommand } from './profile.js';
 import { detectProfile, isLoopback, resolveApiKey } from './providers.js';
-import type { Profile } from './settings.js';
+import { parseSetting, SETTINGS, type Profile } from './settings.js';
+import { StreamPrinter } from './stream.js';
 
 interface PromptOptions {
   profile?: string;
   model?: string;
   systemPrompt?: string;
+  temperature?: string;
+  raw?: boolean;
+  stream?: boolean;
   json?: boolean;
   schema?: string;
   tools?: string;
@@ -47,7 +51,10 @@ function spinner(): () => void {
   const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
   let i = 0;
   const timer = setInterval(() => err.write(`\r${frames[i++ % frames.length]} `), 80);
+  let running = true;
   return () => {
+    if (!running) return;
+    running = false;
     clearInterval(timer);
     err.write('\r\x1b[K');
   };
@@ -105,11 +112,17 @@ async function prompt(words: string[], opts: PromptOptions, stdin: ReadStdin, he
   const toolChoice = opts.toolChoice === undefined ? undefined : parseToolChoice(opts.toolChoice, tools!);
   const schema = opts.schema === undefined ? undefined : loadSchema(opts.schema);
   const json = Boolean(opts.json) || schema !== undefined;
+  // Tool calls and checked JSON are only useful complete.
+  if (opts.stream && (json || tools)) throw new Error('--stream cannot be combined with --json, --schema or --tools');
+  const temperature =
+    opts.temperature === undefined ? undefined : parseSetting(SETTINGS.find((s) => s.key === 'temperature')!, opts.temperature);
 
   const profile = {
     ...pickProfile(opts.profile),
     ...(opts.model !== undefined && { model: opts.model }),
     ...(opts.systemPrompt !== undefined && { systemPrompt: opts.systemPrompt }),
+    ...(opts.temperature !== undefined && { temperature: temperature as number | undefined }),
+    ...(opts.raw && { formatJson: false }),
     ...(opts.copy !== undefined && { copy: opts.copy }),
   };
   const apiKey = resolveApiKey(profile)?.key;
@@ -118,16 +131,30 @@ async function prompt(words: string[], opts: PromptOptions, stdin: ReadStdin, he
   }
 
   const stop = spinner();
+  // By default only terminals get a streamed answer; pipes get it complete.
+  const streaming = !json && !tools && (opts.stream ?? (profile.stream && Boolean(process.stdout.isTTY)));
+  const printer = new StreamPrinter(
+    (text) => {
+      stop();
+      process.stdout.write(text);
+    },
+    { clean: Boolean(process.stdout.isTTY), holdJson: profile.formatJson },
+  );
   let reply: Reply;
   try {
-    reply = await chatai(profile, question, { apiKey, tools, toolChoice, json, schema });
+    const onText = streaming ? (text: string) => printer.push(text) : undefined;
+    reply = await chatai(profile, question, { apiKey, tools, toolChoice, json, schema, onText });
   } finally {
     stop();
+    printer.end();
   }
 
-  const out = render(reply, json, profile.formatJson);
-  const shown = forStream(out.text, process.stdout);
-  process.stdout.write(`${out.isJson && useColor(process.stdout) ? colorizeJson(shown) : shown}\n`);
+  // An answer that was already streamed is copied the way it was printed.
+  const out = render(reply, json, profile.formatJson && !printer.started);
+  if (!printer.started) {
+    const shown = forStream(out.text, process.stdout);
+    process.stdout.write(`${out.isJson && useColor(process.stdout) ? colorizeJson(shown) : shown}\n`);
+  }
   // Text that came along with tool calls goes to stderr, so stdout stays valid JSON.
   if (reply.toolCalls.length > 0 && reply.content.trim()) note(reply.content.trim());
   if (out.problem) {
@@ -159,6 +186,10 @@ export async function run(argv: string[], stdin: ReadStdin = readStdin): Promise
     .option('-p, --profile <name>', 'use this profile instead of the default')
     .option('-m, --model <model>', 'override the model for this prompt')
     .option('-s, --system-prompt <text>', 'override the system prompt for this prompt')
+    .option('--temperature <n>', 'override the temperature for this prompt, 0-2')
+    .option('--stream', 'show the answer as it is written, even when piped')
+    .option('--no-stream', 'wait for the complete answer')
+    .option('--raw', 'do not reformat JSON answers')
     .option('-j, --json', 'ask for a JSON reply, and fail if it is not valid JSON')
     .option('--schema <file>', 'ask for JSON matching the JSON Schema in this file (implies --json)')
     .option('-t, --tools <file>', 'offer the functions in this JSON file; tool calls are printed as JSON, not run')

@@ -56,14 +56,19 @@ prollm 'What does "ls -m" do?'               # ...but needed for characters your
 cat notes.md | prollm Summarize this         # piped input is appended to the prompt
 prollm -p work Draft a standup update        # one-off: use another profile
 prollm -m gpt-4o -s 'Answer in French' Hi    # one-off: override model / system prompt
+prollm --temperature 0.2 Name a color        # one-off: override the temperature
 prollm --no-copy Hello                       # one-off: skip the clipboard (--copy forces it on)
+prollm --no-stream Tell me a story           # one-off: wait for the complete answer
+prollm --raw Give me some JSON               # one-off: do not reformat JSON
 prollm --json List 3 cities with population  # reply must be JSON; exits 1 if it is not
 prollm --schema city.json Describe Paris     # JSON following the JSON Schema in city.json
 prollm --tools tools.json Weather in Paris?  # function calling, see below
 ```
 
 - Each call is a single question and answer; there is no conversation history.
-- The answer is printed when it is complete and copied to the clipboard.
+- In a terminal the answer is shown as it is written; piped output is written when complete
+  (`--stream` streams it too). `--json`, `--schema` and `--tools` always wait for the complete reply.
+- The answer is copied to the clipboard.
   Without a desktop session (SSH, CI) it is only printed, with a note.
 - If the whole answer is JSON (bare or in a code fence) it is pretty-printed,
   and colored when printed to a terminal.
@@ -116,6 +121,7 @@ Claude Opus 5.5, reject anything but `auto`.
 
 prollm never runs the functions: it is single-turn, and running whatever a model asks for would let
 anything in the prompt run commands on your machine. Run the calls yourself from the JSON.
+
 ## Profiles
 
 A profile holds the settings for a prompt. The first one you create becomes the default.
@@ -146,8 +152,9 @@ prollm profile rm work
 | `TEMPERATURE`       | `--temperature`                    | API default                 |
 | `TOP_P`             | `--top-p`                          | API default                 |
 | `MAX_TOKENS`        | `--max-tokens`                     | API default                 |
-| `TIMEOUT`           | `--timeout` (seconds)              | 600                         |
+| `TIMEOUT`           | `--timeout` (seconds without data) | 600                         |
 | `COPY_TO_CLIPBOARD` | `--copy` / `--no-copy`             | yes                         |
+| `STREAM`            | `--stream` / `--no-stream`         | yes, in a terminal          |
 | `FORMAT_JSON`       | `--format-json` / `--no-format-json` | yes                       |
 | `CLAUDE_DIR`        | `--claude-dir`                     | `$CLAUDE_CONFIG_DIR` or `~/.claude` |
 
@@ -162,7 +169,30 @@ Profiles are stored in `~/.config/prollm/config.json` (`%APPDATA%\prollm` on Win
 readable only by you since it contains API keys; `prollm` warns if that changes.
 Set `PROLLM_CONFIG_DIR` to move it.
 
+## Coming from askoai
+
+`askoai` is now part of `prollm`. If you have no `prollm` profiles yet, its config file works as is:
+
+```sh
+mkdir -p ~/.config/prollm
+cp -n "$(askoai profile path)" ~/.config/prollm/config.json
+npm uninstall -g askoai
+```
+
+| askoai                      | prollm                                  |
+| --------------------------- | --------------------------------------- |
+| `askoai ask profile of ...` | `prollm -- profile of ...`              |
+| `-t 0.2`                    | `--temperature 0.2` (`-t` is `--tools`) |
+| `--system`                  | `--system-prompt` (`-s` is the same)    |
+| `askoai profile show work`  | `prollm profile work`                   |
+| options after the prompt    | options go before the prompt            |
+
+`$OPENAI_BASE_URL` is not read; set `BASE_URL` in a profile. `$OPENAI_API_KEY` is only sent to
+`api.openai.com`, so a profile for another server needs its own key.
+
 ## Development
+
+In the `cli/` directory of the repository:
 
 ```sh
 npm install

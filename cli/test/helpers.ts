@@ -37,6 +37,34 @@ export async function fakeApi(reply: string | Record<string, unknown>, status = 
   };
 }
 
+/** A local endpoint that answers with these raw chunks as server-sent events. */
+export async function fakeStream(chunks: (string | Uint8Array)[]): Promise<FakeApi> {
+  const requests: FakeApi['requests'] = [];
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => (raw += chunk));
+    req.on('end', async () => {
+      requests.push({ headers: req.headers, body: JSON.parse(raw) as Record<string, unknown> });
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' });
+      for (const chunk of chunks) {
+        res.write(chunk);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      res.end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    requests,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+/** The server-sent event for one piece of text. */
+export const delta = (content: string) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+
 const KEY_VARS = ['PROLLM_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR'];
 
 /** Hides the API keys of whoever runs the tests; returns a function that restores them. */

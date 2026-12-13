@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../src/cli.js';
-import { fakeApi, hideKeys, type FakeApi } from './helpers.js';
+import { delta, fakeApi, fakeStream, hideKeys, type FakeApi } from './helpers.js';
 
 let dir: string;
 let api: FakeApi | undefined;
@@ -149,4 +149,44 @@ test('without any profile, a key in the environment is enough', async () => {
   }
   expect(calls).toEqual([{ url: 'https://api.openai.com/v1/chat/completions', auth: 'Bearer sk-env' }]);
   expect(out).toBe('hello\n');
+});
+
+test('--stream prints text as it comes, and still formats JSON', async () => {
+  for (const [chunks, expected] of [
+    [['Hel', 'lo'], 'Hello\n'],
+    [['{"a"', ':1}'], '{\n  "a": 1\n}\n'],
+  ] as const) {
+    const { requests, url } = (api = await fakeStream([...chunks.map(delta), 'data: [DONE]\n\n']));
+    await run(['init', '--provider', 'custom', '--base-url', url, '--model', 'm', '--force'], noStdin);
+    out = '';
+    await run(['--stream', '--no-copy', 'hi'], noStdin);
+    expect(out).toBe(expected);
+    expect(requests[0]!.body.stream).toBe(true);
+    await api.close();
+  }
+  api = undefined;
+  await expect(run(['--stream', '--json', 'hi'], noStdin)).rejects.toThrow(/cannot be combined/);
+});
+
+test('piped output is not streamed by default', async () => {
+  const { requests } = await setup('ok');
+  await run(['hi'], noStdin);
+  expect(requests[0]!.body.stream).toBeUndefined();
+});
+
+test('--temperature and --raw apply to one prompt', async () => {
+  const { requests } = await setup('{"a":1}');
+  await run(['--temperature', '0.3', '--raw', 'hi'], noStdin);
+  expect(requests[0]!.body.temperature).toBe(0.3);
+  expect(out).toBe('{"a":1}\n');
+  await expect(run(['--temperature', '9', 'hi'], noStdin)).rejects.toThrow(/at most 2/);
+});
+
+test('an askoai config file works as is', async () => {
+  api = await fakeApi('ok');
+  const profiles = { work: { apiKey: 'sk-1', baseUrl: api.url, model: 'm', maxTokens: 9, copy: false, stream: true } };
+  writeFileSync(join(dir, 'config.json'), JSON.stringify({ default: 'work', profiles }));
+  await run(['hi'], noStdin);
+  expect(api.requests[0]!.body).toMatchObject({ model: 'm', max_completion_tokens: 9 });
+  expect(out).toBe('ok\n');
 });

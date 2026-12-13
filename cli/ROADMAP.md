@@ -27,13 +27,13 @@ The groundwork; nothing user-visible yet.
 
 Long answers need to appear as they are written, both in chat and in the browser.
 
-- [ ] Send `stream: true` and parse the server-sent events from `/chat/completions`, including
-      tool-call deltas that arrive in pieces.
-- [ ] Use streaming in one-shot mode too when stdout is a terminal (`--no-stream` turns it off).
+- [x] Send `stream: true` and parse the server-sent events from `/chat/completions`.
+- [ ] Handle tool-call deltas that arrive in pieces (`--tools` replies are not streamed yet).
+- [x] Use streaming in one-shot mode too when stdout is a terminal (`--no-stream` turns it off).
       Piped and `--json` output stays buffered, so it remains valid JSON.
-- [ ] Clean escape sequences per chunk, without splitting a sequence across chunk boundaries.
+- [x] Clean escape sequences per chunk, without splitting a sequence across chunk boundaries.
 - [ ] Ctrl+C stops the current answer and keeps what has arrived. A second Ctrl+C quits.
-- [ ] Tests: a fake streaming server, split UTF-8 and escape sequences, an aborted stream.
+- [x] Tests: a fake streaming server, split UTF-8 and escape sequences, a dropped stream.
 
 ## 3. `prollm chat` (terminal)
 
