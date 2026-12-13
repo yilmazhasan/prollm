@@ -78,7 +78,7 @@ nav a[aria-current] { text-decoration-thickness: 3px; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3.5rem; align-items: center; padding-block: 3.5rem 5rem; }
 .lead { font-size: 1.2rem; color: var(--soft); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 1.75rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1.75rem; }
 
 .button, button {
   display: inline-block;
@@ -92,6 +92,8 @@ nav a[aria-current] { text-decoration-thickness: 3px; }
   text-decoration: none;
 }
 .button:hover, button:hover { background: #d9d4fb; }
+.button.second { color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 2px var(--line); }
+.button.second:hover { color: #0b1730; background: #d9d4fb; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 0.6rem; list-style: none; margin: 2rem 0 0; padding: 0; font-size: 0.875rem; }
 .badges a { display: flex; align-items: center; gap: 0.6rem; padding-right: 0.6rem; color: var(--ink); background: var(--raised); text-decoration: none; }
