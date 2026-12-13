@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import chatai, { type Usage } from './chatai.js';
 import { listConversations, loadConversation, newConversation, recentMessages, removeConversation, saveConversation, savedIds, type Conversation } from './conversation.js';
 import { openTerminal } from './lines.js';
+import { usage, type SlashCommand } from './menu.js';
 import { forStream } from './output.js';
 import { DEFAULT_CHAT_LIMIT, parseSetting, SETTINGS, type Profile } from './settings.js';
 import { StreamPrinter } from './stream.js';
@@ -20,13 +21,19 @@ interface ChatOptions {
   save?: boolean;
 }
 
-const HELP = `/new             start over
-/model [name]    show or change the model
-/system [text]   show or change the system prompt; /system - removes it
-/copy            copy the last answer
-/history         show the conversation so far
-/usage           tokens used in this session
-/exit            leave (or Ctrl+D)
+const COMMANDS: SlashCommand[] = [
+  { name: 'help', description: 'show the commands' },
+  { name: 'new', description: 'start over' },
+  { name: 'model', args: '[name]', description: 'show or change the model' },
+  { name: 'system', args: '[text]', description: 'show or change the system prompt; - removes it' },
+  { name: 'copy', description: 'copy the last answer' },
+  { name: 'history', description: 'show the conversation so far' },
+  { name: 'usage', description: 'tokens used in this session' },
+  { name: 'exit', description: 'leave (or Ctrl+D)' },
+];
+const isCommand = (name: string) => name === 'quit' || COMMANDS.some((c) => c.name === name);
+
+const HELP = `${COMMANDS.map((c) => `${usage(c).padEnd(16)} ${c.description}`).join('\n')}
 End a line with \\ to continue on the next one. Ctrl+C stops an answer.
 Start a message with // to send it with a single /.`;
 
@@ -154,15 +161,13 @@ class Chat {
   }
 }
 
-const COMMANDS = ['help', 'new', 'model', 'system', 'copy', 'history', 'usage', 'exit', 'quit'];
-
 /** Splits `/model gpt-5` into its parts; undefined when the text is a message, such as one starting with a path. */
 export function parseCommand(text: string): { name: string; value: string } | undefined {
   const match = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (!match) return undefined;
   const name = match[1]!.toLowerCase();
   const value = (match[2] ?? '').trim();
-  return COMMANDS.includes(name) || !value ? { name, value } : undefined;
+  return isCommand(name) || !value ? { name, value } : undefined;
 }
 
 export interface ChatInput {
@@ -194,12 +199,12 @@ async function chat(words: string[], opts: ChatOptions, input: ChatInput): Promi
 
   const piped = (await input.stdin()).trim();
   const first = [[...words, ...input.literal].join(' ').trim(), piped].filter(Boolean).join('\n\n');
-  const terminal = input.readMessage ? { read: input.readMessage, close: () => {} } : openTerminal();
+  const terminal = input.readMessage ? { read: input.readMessage, close: () => {} } : openTerminal(COMMANDS);
 
   const session = new Chat(conversation, profile, keyFor(profile), opts.save !== false);
   try {
     if (resumed) session.showHistory();
-    note(`${conversation.model} · /help for commands, Ctrl+D to leave`);
+    note(`${conversation.model} · / for commands, Ctrl+D to leave`);
     if (first) {
       note(`> ${first.length > 200 ? `${first.slice(0, 200)}…` : first}`);
       await session.send(first);
@@ -210,7 +215,7 @@ async function chat(words: string[], opts: ChatOptions, input: ChatInput): Promi
       if (!text.trim()) continue;
       const command = parseCommand(text);
       if (!command) await session.send(text.replace(/^\s*\/\//, '/'));
-      else if (!COMMANDS.includes(command.name)) note(`unknown command /${command.name}; /help lists them, and //${command.name} sends it as a message`);
+      else if (!isCommand(command.name)) note(`unknown command /${command.name}; /help lists them, and //${command.name} sends it as a message`);
       else if (!(await session.command(command.name, command.value))) break;
     }
   } finally {

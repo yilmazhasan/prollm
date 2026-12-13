@@ -90,6 +90,9 @@ prollm chat ls                       # list saved chats
 prollm chat rm 20261213-7b6415       # delete one, or all with --all
 ```
 
+Type `/` to open the list of commands. Keep typing to narrow it, choose with the arrow keys, and press
+Enter to run one, Tab to fill it in or Esc to close the list.
+
 | Command | |
 | --- | --- |
 | `/new` | start over |

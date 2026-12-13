@@ -1,6 +1,7 @@
 import { openSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ReadStream } from 'node:tty';
+import { attachMenu, type SlashCommand } from './menu.js';
 
 /** How long to wait for more lines: pasted text arrives all at once, typed lines do not. */
 const PASTE_GAP = 30;
@@ -16,7 +17,7 @@ function openKeyboard(): ReadStream {
 }
 
 /** Reads messages from the terminal. `read` resolves to undefined when the user wants to leave. */
-export function openTerminal(): { read: () => Promise<string | undefined>; close: () => void } {
+export function openTerminal(commands: SlashCommand[]): { read: () => Promise<string | undefined>; close: () => void } {
   const keyboard = openKeyboard();
   const history: string[] = []; // newest first, as readline wants it
 
@@ -41,6 +42,8 @@ export function openTerminal(): { read: () => Promise<string | undefined>; close
         rl.setPrompt('… ');
         rl.prompt(true);
       };
+
+      if (process.stderr.isTTY) attachMenu(rl, process.stderr, commands, () => !finished && lines.length === 0);
 
       rl.on('line', (line) => {
         clearTimeout(timer);
